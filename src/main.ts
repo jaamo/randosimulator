@@ -5,6 +5,7 @@ import type { BikeId } from './scene/cockpit'
 import type { Biome } from './scene/road'
 import { World } from './scene/world'
 import { Lens } from './lens'
+import { Photo } from './photo'
 import { Hud } from './ui'
 
 const game = new Game()
@@ -12,6 +13,13 @@ const sound = new Sound()
 const world = new World(document.getElementById('scene') as HTMLCanvasElement, [...FOODS, DRINK].map((f) => f.id))
 const hud = new Hud(game, sound)
 const lens = new Lens()
+const photo = new Photo()
+document.getElementById('btn-photo')!.addEventListener('click', () => photo.take())
+window.addEventListener('keydown', (e) => {
+  if (e.key.toLowerCase() !== 'c' || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return
+  if (document.querySelector('dialog[open]') || (e.target as HTMLElement).closest?.('input, textarea, select')) return
+  photo.take()
+})
 
 hud.onEat = (food) => world.cockpit.eat(food.id)
 hud.onLight = (on) => (world.cockpit.lightOn = on)
@@ -68,6 +76,12 @@ function frame(now: number) {
   if (game.awayGain) welcomeBack()
   world.motionBlur = game.bike.id === 'carbon'
   world.update(dt, game.speed, game.energy)
+  if (photo.pending) {
+    // The picture is the frame just drawn: the view before the camera comes up into it.
+    photo.capture(world.renderer.domElement)
+    world.cockpit.snap()
+    sound.shutter()
+  }
   world.cockpit.setBike(game.bike.id as BikeId)
   if (game.scenery !== scenery) allowScenery()
   scenery = game.scenery

@@ -149,6 +149,8 @@ const lerpPose = (a: Pose, b: Pose, t: number, pos: THREE.Vector3, rot: THREE.Eu
 const HOOD: Pose = { pos: [0.262, 0.03, 0.005], rot: [-0.2, 0.22, -1.05] }
 const OVER_BAG: Pose = { pos: [0.12, 0.21, 0.125], rot: [-1.25, 0, 0] }
 const IN_BAG: Pose = { pos: [0.11, 0.125, 0.11], rot: [-1.4, 0, 0] }
+// Left hand, holding the camera up for a snapshot.
+const AIM: Pose = { pos: [-0.17, 0.3, -0.04], rot: [-0.7, -0.25, 0.5] }
 const MOUTH: Pose = { pos: [0.05, 0.0, 0.42], rot: [0.75, 0.5, 0.2] }
 
 /** Eating animation: [end time, pose reached at that time]. */
@@ -508,6 +510,8 @@ export class Cockpit {
   private foods = new Map<string, THREE.Mesh>()
   private queue: string[] = []
   private eating: { id: string; t: number; bitten: boolean } | null = null
+  private shot: { t: number } | null = null
+  private compact = new THREE.Group()
   private screens: Record<BikeId, Screen>
   private lastReadout = ''
   private beam: THREE.SpotLight
@@ -604,6 +608,14 @@ export class Cockpit {
       bike.add(hand, arm)
       this.hands.push({ hand, arm, elbow: new THREE.Vector3(s * 0.5, 0.0, 0.38) })
     }
+    // A little compact camera that appears in the left hand for snapshots.
+    this.compact.add(part(GEO.box, '#3b3560', [0, 0, 0], [0.1, 0.062, 0.034]))
+    this.compact.add(part(GEO.cyl8, '#8f8aa8', [0.015, 0, -0.024], [0.044, 0.02, 0.044], [Math.PI / 2, 0, 0]))
+    this.compact.add(part(GEO.box, '#f0627e', [-0.03, 0.035, 0], [0.02, 0.01, 0.016]))
+    this.compact.position.set(0, -0.05, -0.085)
+    this.compact.rotation.set(1.2, 0, 0)
+    this.compact.visible = false
+    this.hands[0].hand.add(this.compact)
     const eater = this.hands[1].hand
     for (const id of foodIds) {
       const food = buildFood(id)
@@ -645,6 +657,11 @@ export class Cockpit {
       hand.rotation.set(rest.rot[0], s * rest.rot[1], s * rest.rot[2])
     })
     this.poseArms()
+  }
+
+  /** The left hand whips the camera up, takes the picture and goes back to the bar. */
+  snap() {
+    if (!this.shot) this.shot = { t: 0 }
   }
 
   /** Starts (or queues) the hand-to-snack-bag-to-mouth animation. */
@@ -723,6 +740,20 @@ export class Cockpit {
         this.eating = null
         right.position.set(...rest.pos)
         right.rotation.set(...rest.rot)
+      }
+    }
+    const shot = this.shot
+    if (shot) {
+      shot.t += dt * 1.5
+      const rest = this.model.rest
+      const bar: Pose = { pos: [-rest.pos[0], rest.pos[1], rest.pos[2]], rot: [rest.rot[0], -rest.rot[1], -rest.rot[2]] }
+      const left = this.hands[0].hand
+      const up = shot.t < 0.25 ? shot.t / 0.25 : shot.t < 0.7 ? 1 : Math.max(0, 1 - (shot.t - 0.7) / 0.3)
+      lerpPose(bar, AIM, up, left.position, left.rotation)
+      this.compact.visible = shot.t > 0.08 && shot.t < 0.93
+      if (shot.t >= 1) {
+        this.shot = null
+        this.compact.visible = false
       }
     }
     this.poseArms()

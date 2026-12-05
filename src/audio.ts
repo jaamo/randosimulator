@@ -199,6 +199,13 @@ export class Sound {
     this.burst(4, 0.3, 60, delay + 0.9)
   }
 
+  /** The camera: a click, and the mirror coming back. */
+  shutter() {
+    this.burst(0.03, 0.5, 3500)
+    this.burst(0.05, 0.35, 1500, 0.07)
+    this.tone(1800, 0.03, 0.04, 'square', undefined, 0.01)
+  }
+
   /** A dog at the roadside. */
   bark() {
     this.tone(420 + Math.random() * 160, 0.09, 0.09, 'sawtooth', 250)

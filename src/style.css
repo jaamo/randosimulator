@@ -845,3 +845,83 @@ dialog input:focus {
     opacity: 0.7;
   }
 }
+
+/* --- camera --- */
+#flash {
+  position: fixed;
+  inset: 0;
+  background: #fff;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 30;
+}
+
+#flash.on {
+  animation: flash 0.45s ease-out;
+}
+
+@keyframes flash {
+  0% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+#photo {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  margin: 0;
+  padding: 8px 8px 6px;
+  width: min(280px, 42vw);
+  background: #fff;
+  border-radius: 10px;
+  box-shadow: 0 10px 30px rgba(30, 24, 60, 0.35);
+  transform: rotate(2deg);
+  z-index: 20;
+}
+
+#photo.pop {
+  animation: photo-pop 0.35s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+
+@keyframes photo-pop {
+  0% {
+    transform: translateY(40px) rotate(8deg) scale(0.7);
+    opacity: 0;
+  }
+  100% {
+    transform: rotate(2deg);
+    opacity: 1;
+  }
+}
+
+#photo img {
+  display: block;
+  width: 100%;
+  border-radius: 5px;
+}
+
+#photo figcaption {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+#photo .chip {
+  padding: 6px 12px;
+  font-size: 13px;
+  text-decoration: none;
+  box-shadow: none;
+  background: #f1eef9;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #flash.on,
+  #photo.pop {
+    animation: none;
+  }
+}

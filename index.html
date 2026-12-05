@@ -13,6 +13,14 @@
 
     <div id="lens"></div>
     <div id="bonk"></div>
+    <div id="flash"></div>
+    <figure id="photo" hidden>
+      <img id="photo-img" alt="Your latest photo" />
+      <figcaption>
+        <a id="photo-save" class="chip" download>💾 Save</a>
+        <button id="photo-close" class="chip" title="Put the photo away">✕</button>
+      </figcaption>
+    </figure>
 
     <div id="hud">
       <header class="top">
@@ -45,6 +53,7 @@
         <nav class="actions">
           <span class="chip" id="weather" title="Weather">☀️ Sunny</span>
           <button id="btn-top" title="Top list">🏆 <span class="label">Top list</span></button>
+          <button id="btn-photo" title="Take a photo (C)">📷</button>
           <button id="btn-light" title="Bike light (L)">💡</button>
           <button id="btn-sound" title="Sound">🔊</button>
           <button id="btn-restart" title="Restart the ride">↺</button>

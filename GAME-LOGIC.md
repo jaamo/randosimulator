@@ -273,6 +273,14 @@ and nothing from Earth. Sights change nothing about speed or energy.
 Power and cadence on the carbon bike's computer are for show. They are worked out from the speed
 and play no part in the rules.
 
+## Camera
+
+Press **C** or the 📷 button to take a photo. The left hand whips out a camera, and the picture is
+the view as it was at that moment: the scene and the bike, without the HUD, with
+`rando.kampiapina.com` in the bottom left corner. The latest photo sits in the bottom right corner
+of the screen, where it can be saved as a JPEG or put away. Photos stay in the browser; nothing is
+uploaded.
+
 ## Energy drink
 
 - Once per day (the day changes at midnight UTC) an energy drink appears.
