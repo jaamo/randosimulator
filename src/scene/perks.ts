@@ -19,6 +19,8 @@ export interface PerkContext {
   sound: (name: string, volume?: number) => void
   /** Shakes the camera, 0..1. Call every frame while it lasts. */
   shake: (amount: number) => void
+  /** Dims the daylight, 0..1. Call every frame while it lasts. */
+  darken: (amount: number) => void
 }
 
 export interface Perk {
@@ -30,19 +32,21 @@ export interface Perk {
   weight: number
   /** Where along the road it starts, if not the usual distance ahead. */
   z?: number
+  /** Extra condition, such as darkness or the rain having just stopped. */
+  ok?: (env: { night: number; wet: number; sinceRain: number }) => boolean
   make(ctx: PerkContext): Actor | Actor[]
 }
 
-const rnd = (min: number, max: number) => min + Math.random() * (max - min)
-const pick = <T>(items: readonly T[]): T => items[Math.floor(Math.random() * items.length)]
-const either = () => (Math.random() < 0.5 ? 1 : -1)
+export const rnd = (min: number, max: number) => min + Math.random() * (max - min)
+export const pick = <T>(items: readonly T[]): T => items[Math.floor(Math.random() * items.length)]
+export const either = () => (Math.random() < 0.5 ? 1 : -1)
 /** World x of a spot `d` metres off the edge of the road on `side`. */
-const off = (side: number, d: number) => ROAD_X + side * (ROAD_HALF + d)
+export const off = (side: number, d: number) => ROAD_X + side * (ROAD_HALF + d)
 /** 0..1: how close something is to the rider, reaching 1 on top of them and 0 at `range` metres. */
-const near = (g: THREE.Object3D, range: number) => Math.max(0, 1 - Math.hypot(g.position.x, g.position.z) / range)
+export const near = (g: THREE.Object3D, range: number) => Math.max(0, 1 - Math.hypot(g.position.x, g.position.z) / range)
 
 /** Something that stands by the road and slides past with it. `tick` animates it. */
-function scenery(kind: string, g: THREE.Group, tick?: (dt: number, t: number) => void | boolean, dispose?: () => void): Actor {
+export function scenery(kind: string, g: THREE.Group, tick?: (dt: number, t: number) => void | boolean, dispose?: () => void): Actor {
   let t = 0
   return {
     kind,
@@ -58,20 +62,20 @@ function scenery(kind: string, g: THREE.Group, tick?: (dt: number, t: number) =>
 }
 
 /** A see-through, unlit material for light beams, dust and the like. */
-const glow = (color: string, opacity: number) =>
+export const glow = (color: string, opacity: number) =>
   new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false })
 
-function wheel(x: number, y: number, z: number, d: number, w: number, color = '#3b3560'): THREE.Mesh {
+export function wheel(x: number, y: number, z: number, d: number, w: number, color = '#3b3560'): THREE.Mesh {
   return part(GEO.cyl8, color, [x, y, z], [d, w, d], [0, 0, Math.PI / 2])
 }
 
 /** A puff of smoke, dust, snow or spray. */
-const puff = (color: string, x: number, y: number, z: number, s: number) => part(GEO.ico1, color, [x, y, z], [s, s * 0.8, s], [rnd(0, 3), rnd(0, 3), 0])
+export const puff = (color: string, x: number, y: number, z: number, s: number) => part(GEO.ico1, color, [x, y, z], [s, s * 0.8, s], [rnd(0, 3), rnd(0, 3), 0])
 
 // --- vehicles on the road ---
 
 /** Drives a vehicle along the road: oncoming in the far lane, or overtaking the rider and pulling back in. */
-function drive(kind: string, g: THREE.Group, kmh: number, oncoming: boolean, tick?: (dt: number, t: number) => void): Actor {
+export function drive(kind: string, g: THREE.Group, kmh: number, oncoming: boolean, tick?: (dt: number, t: number) => void): Actor {
   const speed = kmh / 3.6
   if (oncoming) {
     g.position.set(ROAD_X - ROAD_HALF / 2, 0, -430)
@@ -101,7 +105,7 @@ function drive(kind: string, g: THREE.Group, kmh: number, oncoming: boolean, tic
   }
 }
 
-function campervan(): THREE.Group {
+export function campervan(): THREE.Group {
   const g = new THREE.Group()
   const color = pick(['#f5a487', '#7fd6c2', '#ffd97a', '#8f9fe0', '#f08aa0'])
   g.add(part(GEO.box, '#fdf4e6', [0, 1.75, 0.2], [1.95, 1.3, 5.2]))
@@ -154,7 +158,7 @@ function motorcycle(): THREE.Group {
   return g
 }
 
-function tractor(color = '#f0627e'): { group: THREE.Group; wheels: THREE.Object3D[] } {
+export function tractor(color = '#f0627e'): { group: THREE.Group; wheels: THREE.Object3D[] } {
   const g = new THREE.Group()
   const wheels: THREE.Object3D[] = []
   g.add(part(GEO.box, color, [0, 1.25, -0.9], [1.0, 0.8, 2.0]))
@@ -253,7 +257,7 @@ function rat(): Legged {
 }
 
 /** A pack that runs across the road one after another. */
-function crossing(kind: string, models: Legged[], speed: number, z: number, hop: number, gapX: number): Actor {
+export function crossing(kind: string, models: Legged[], speed: number, z: number, hop: number, gapX: number): Actor {
   const g = new THREE.Group()
   const dir = either()
   g.position.z = z

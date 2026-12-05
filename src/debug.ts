@@ -1,4 +1,4 @@
-import { PERKS } from './scene/perks'
+import { ALL_PERKS as PERKS } from './scene/perks2'
 import { BIKES, FOODS } from '../shared/game'
 import type { Game } from './game'
 import { WEATHER, type WeatherKind } from './scene/atmosphere'
@@ -83,13 +83,33 @@ export function showDebugMenu(game: Game, world: World) {
       ['fox', 'Fox'],
       ['squirrel', 'Squirrel'],
       ['moose', 'Moose'],
-      ...PERKS.map((p): [string, string] => [p.id, p.label]),
     ],
     (value) => {
       if (value) world.wildlife.spawn(value, game.speed / 3.6, world.road.biome)
       spawner.value = ''
     },
   )
+
+  // --- rare sights ---
+  heading('Rare sights')
+  const NIGHT = ['aurora', 'meteors', 'wisps', 'fireworks']
+  /** Shows a sight now, first moving the road somewhere it belongs if need be. */
+  const trigger = (id: string) => {
+    const perk = PERKS.find((p) => p.id === id)
+    if (!perk) return
+    if (NIGHT.includes(id)) world.atmosphere.holdTime(23)
+    const fits = perk.biomes ? perk.biomes.includes(world.road.biome) : world.road.biome !== 'moon'
+    if (!fits) world.road.setBiome(perk.biomes ? perk.biomes[0] : 'forest')
+    setTimeout(() => world.wildlife.spawn(id, game.speed / 3.6, world.road.biome), fits ? 0 : 900)
+  }
+  const sights = select(
+    [['', `Pick one of ${PERKS.length}…`], ...[...PERKS].sort((a, b) => a.label.localeCompare(b.label)).map((p): [string, string] => [p.id, `${p.label} · ${p.biomes ? p.biomes.join(', ') : 'anywhere'}`])],
+    (value) => {
+      if (value) trigger(value)
+      sights.value = ''
+    },
+  )
+  panel.append(button('🎲 Random sight', () => trigger(PERKS[Math.floor(Math.random() * PERKS.length)].id)))
 
   // --- weather ---
   heading('Weather')

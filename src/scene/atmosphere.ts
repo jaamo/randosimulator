@@ -113,6 +113,8 @@ export class Atmosphere {
   private space = 0
   private earth: THREE.Mesh
   private snow = 0
+  /** 0..1: the sun is being covered. Set by the world. */
+  eclipse = 0
   /** 0..1: a snowstorm blowing straight into the rider's face. */
   storm = 0
   private wasSnowing = false
@@ -411,6 +413,8 @@ export class Atmosphere {
     this.sunLight.color.copy(this.sunColor)
     this.sunLight.intensity = sunPower * (1 - this.dim * 0.8) * gloom
     this.ambient.intensity = ambient * 1.55 * (1 - this.dim * 0.3) * (1 - this.rain * 0.3)
+    this.sunLight.intensity *= 1 - this.eclipse * 0.92
+    this.ambient.intensity *= 1 - this.eclipse * 0.7
     this.ambient.color.copy(this.top).lerp(this.tmp.set('#ffffff'), 0.45)
     this.ambient.groundColor.copy(this.horizon).lerp(this.tmp.set('#ffb9c4'), 0.4)
     if (this.space > 0.01) {

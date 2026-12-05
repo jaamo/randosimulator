@@ -155,7 +155,7 @@ Weather is for show, like the scenery: a headwind does not slow the bike.
 
 ## Rare sights
 
-Every few minutes (150 to 390 seconds) something turns up along the road. What it is depends on
+Every couple of minutes (90 to 240 seconds) something turns up along the road. What it is depends on
 where the road is. The weight is the chance relative to the others on offer in that place; the
 list lives in `src/scene/perks.ts`.
 
@@ -190,7 +190,77 @@ list lives in `src/scene/perks.ts`.
 | Dragon | Open country | 0.6 |
 | Fighter jets dogfighting | Most places | 0.6 |
 
-Nothing but the rocket launch happens on the Moon. Sights change nothing about speed or energy.
+Sixty more, in `src/scene/perks2.ts` (places are given by their code names):
+
+| Sight | Where | Weight |
+| --- | --- | --- |
+| Rainbow | Anywhere on Earth | 14 |
+| Reindeer herd on the road | snow | 4 |
+| Frog choir | swamp | 4 |
+| Marshaller and follow-me car | airport | 4 |
+| Sheep crossing with a sheepdog | meadow, field, ridge | 3.5 |
+| Mountain goats | ridge | 3.5 |
+| Old man on a moped | forest, lake, field, meadow, suburb, snow, swamp | 3 |
+| Lakeside sauna | lake | 3 |
+| Kicksled and ice fishing | snow | 3 |
+| Doughnut and coffee kiosk | forest, lake, field, meadow, suburb, snow | 3 |
+| Scarecrow that watches you | field | 3 |
+| Camel caravan | desert | 3 |
+| Fisherman in a rowing boat | lake, swamp | 3 |
+| Will-o'-the-wisps | swamp, forest | 3 |
+| Crocodile | swamp | 3 |
+| Wandering trader | wasteland | 3 |
+| Horse and rider | field, meadow, forest, lake, desert | 3 |
+| Kite flyers | meadow, field, lake | 3 |
+| Sailing boats | lake, bridge | 3 |
+| Fireworks | city, suburb, lake, bridge, meadow | 3 |
+| Street musician | city, suburb | 3 |
+| Vultures over a skeleton | desert, wasteland | 3 |
+| Cable car | ridge | 3 |
+| Snowmobile | snow | 3 |
+| Aliens playing football | moon | 3 |
+| Moon buggy race | moon | 3 |
+| Survivors round a fire | wasteland | 3 |
+| Bungee jumper | bridge | 3 |
+| Hot air balloons | field, meadow, lake, desert, ridge | 2.5 |
+| Northern lights | snow, ridge, forest, lake | 2.5 |
+| Paragliders | ridge, lake, meadow | 2.5 |
+| Racing peloton | Most roads | 2.5 |
+| Ice cream van | suburb, city, lake, meadow | 2.5 |
+| Combine harvester convoy | field | 2.5 |
+| Marathon runners | suburb, city, forest, lake, meadow | 2.5 |
+| Freight train | field, meadow, desert, industrial, snow, swamp | 2.5 |
+| Water skier | lake | 2.5 |
+| Mirage oasis | desert | 2.5 |
+| Eagle with a fish | ridge, lake, bridge | 2.5 |
+| Two-headed cow | wasteland | 2.5 |
+| Shooting stars | Anywhere on Earth | 2 |
+| Skydivers landing | field, meadow, airport, desert | 2 |
+| Monolith | moon | 2 |
+| Marching band | suburb, city, meadow | 2 |
+| Ambulance with siren | forest, lake, field, meadow, desert, suburb, city, snow, industrial, swamp, airport | 2 |
+| Wrecking ball | industrial, wasteland | 2 |
+| Ostrich racing you | desert | 2 |
+| Mariachi trio | desert | 2 |
+| Zeppelin | city, suburb, industrial, lake, field | 1.5 |
+| Wedding party | suburb, meadow, field | 1.5 |
+| Troll under the bridge | bridge | 1.5 |
+| Police chase | suburb, city, industrial, desert, field, forest | 1.2 |
+| Rally car | forest, snow, desert, swamp | 1.2 |
+| Hitchhiking alien | desert, wasteland | 1.2 |
+| Santa's sleigh | snow | 0.7 |
+| Bigfoot | forest, snow | 0.5 |
+| Lake monster | lake, bridge | 0.5 |
+| Yeti | snow, ridge | 0.5 |
+| Hut on chicken legs | swamp, forest | 0.5 |
+| Solar eclipse | Anywhere on Earth | 0.25 |
+
+Some need the right moment as well as the right place: northern lights, shooting stars, fireworks
+and will-o'-the-wisps only come at night, a solar eclipse only by day in dry weather, and a rainbow
+only in the minutes after rain has stopped (which is why its weight is so high).
+
+The Moon has its own few sights (rocket launch, monolith, aliens playing football, a buggy race)
+and nothing from Earth. Sights change nothing about speed or energy.
 
 ## What each bike looks like
 

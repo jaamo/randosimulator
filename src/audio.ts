@@ -170,6 +170,23 @@ export class Sound {
       case 'ufo': o(600, 3, 0.04, 'sine', 900); o(905, 3, 0.03, 'sine', 610); break
       case 'motorbike': o(90, 4, 0.1, 'sawtooth', 240); o(180, 4, 0.05, 'square', 480); break
       case 'jetpass': n(4, 0.8, 400); o(1800, 3, 0.03, 'sawtooth', 400); break
+      case 'jingle': for (let i = 0; i < 8; i++) o([784, 659, 784, 880, 784, 659, 523, 587][i], 0.16, 0.05, 'square', undefined, i * 0.17); break
+      case 'siren': for (let i = 0; i < 4; i++) o(i % 2 ? 620 : 820, 0.42, 0.07, 'square', undefined, i * 0.42); break
+      case 'bells': for (let i = 0; i < 6; i++) o([1318, 1046, 1175, 784, 1046, 1318][i], 0.9, 0.05, 'sine', undefined, i * 0.3); break
+      case 'sleigh': for (let i = 0; i < 10; i++) o(2600 + (i % 2) * 400, 0.08, 0.03, 'triangle', undefined, i * 0.16); break
+      case 'moo': o(140, 1.3, 0.12, 'sawtooth', 100); break
+      case 'baa': o(420, 0.5, 0.06, 'sawtooth', 380); o(430, 0.5, 0.04, 'square', 370, 0.03); break
+      case 'croak': o(110, 0.16, 0.1, 'square', 190); break
+      case 'accordion': for (let i = 0; i < 4; i++) { o([262, 330, 392, 330][i], 0.42, 0.035, 'sawtooth', undefined, i * 0.42); o([131, 196, 131, 196][i], 0.2, 0.04, 'square', undefined, i * 0.42) } break
+      case 'brass': for (let i = 0; i < 4; i++) o([392, 392, 523, 659][i], 0.2, 0.06, 'sawtooth', undefined, i * 0.22); break
+      case 'drum': o(120, 0.15, 0.25, 'sine', 60); n(0.08, 0.2, 2500); break
+      case 'trainhorn': o(311, 1.8, 0.1, 'sawtooth'); o(370, 1.8, 0.1, 'sawtooth'); o(466, 1.8, 0.07, 'sawtooth'); break
+      case 'clack': n(0.05, 0.25, 500); n(0.05, 0.25, 500, 0.12); break
+      case 'firework': n(0.5, 0.2, 3000); o(90, 0.5, 0.35, 'sine', 40, 0.5); n(1.2, 0.3, 5000, 0.5); break
+      case 'hum': o(55, 5, 0.12, 'sine'); o(82.5, 5, 0.06, 'sine'); break
+      case 'screech': o(2400, 0.6, 0.05, 'sawtooth', 1500); break
+      case 'whoosh': n(1.6, 0.5, 900); break
+      case 'cheers': n(1.5, 0.25, 1600); for (let i = 0; i < 5; i++) o(500 + Math.random() * 400, 0.3, 0.03, 'triangle', 700, i * 0.15); break
       case 'launch': n(14, 0.8, 90, 0.5); n(12, 0.4, 300, 0.8); break
     }
   }

@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { GEO, part } from './lowpoly'
-import { PERKS, type Perk } from './perks'
+import type { Perk } from './perks'
+import { ALL_PERKS as PERKS } from './perks2'
 import { ROAD_HALF, ROAD_X, RUNWAY, type Biome } from './road'
 
 /** Something that shares the road for a while: an animal or a car. */
@@ -148,7 +149,7 @@ export function person(): { group: THREE.Group; arms: THREE.Group[] } {
 }
 
 /** A comic speech bubble that always faces the rider. */
-function speechBubble(text: string): { sprite: THREE.Sprite; dispose: () => void } {
+export function speechBubble(text: string): { sprite: THREE.Sprite; dispose: () => void } {
   const canvas = document.createElement('canvas')
   const c = canvas.getContext('2d')!
   const font = "800 64px ui-rounded, 'Nunito', 'Segoe UI', system-ui, sans-serif"
@@ -314,7 +315,7 @@ function airplane(landing = false): THREE.Group {
 const wheelGeo = new THREE.TorusGeometry(0.33, 0.025, 5, 16)
 
 /** A touring bike with bags, facing -z, leaning on its stand. */
-function tourBike(color: string): THREE.Group {
+export function tourBike(color: string): THREE.Group {
   const group = new THREE.Group()
   for (const z of [-0.5, 0.5]) {
     const wheel = new THREE.Mesh(wheelGeo, part(GEO.box, '#4a4468', [0, 0, 0], [1, 1, 1]).material)
@@ -398,6 +399,11 @@ export class Wildlife {
   biomeAt: (z: number) => Biome = () => 'forest'
   /** Plays a named sound effect, optionally with a volume 0..1. */
   onSound?: (name: string, volume?: number) => void
+  /** 0..1: how much a passing wonder (an eclipse) dims the day. */
+  darken = 0
+  /** Rain falling on the rider, 0..1; set by the world. */
+  wet = 0
+  private sinceRain = 1e9
   /** Fired each time a chasing dog barks. */
   onBark?: () => void
   /** The rider's first name, shouted by the spectators. Empty for a guest. */
@@ -785,6 +791,8 @@ export class Wildlife {
 
     const real = dt
     this.rumble = 0
+    this.darken = 0
+    this.sinceRain = this.wet > 0.3 ? 0 : this.sinceRain + dt
     if (biome === 'airport') {
       if (!this.inAirport) this.nextLanding = 4 + Math.random() * 5
       this.nextLanding -= dt
@@ -820,12 +828,12 @@ export class Wildlife {
     const moon = biome === 'moon'
     this.nextPerk -= real
     if (this.nextPerk <= 0) {
-      this.nextPerk = 150 + Math.random() * 240
+      this.nextPerk = 90 + Math.random() * 150
       const options: [number, () => void][] = [
         ...(moon ? [] : ([[3, () => this.spawnPlane()]] as [number, () => void][])),
         ...(roadside && biome !== 'moon' ? ([[4, () => this.spawnDog(riderSpeed)], [2.5, () => this.spawnCat()]] as [number, () => void][]) : []),
         ...(roadside && !moon && biome !== 'city' && biome !== 'industrial' && biome !== 'airport' ? ([[3, () => this.spawnCamp()]] as [number, () => void][]) : []),
-        ...PERKS.filter((p) => (p.biomes ? p.biomes.includes(biome) : !moon)).map((p): [number, () => void] => [p.weight, () => this.perk(p, riderSpeed, biome, night)]),
+        ...PERKS.filter((p) => (p.biomes ? p.biomes.includes(biome) : !moon) && (!p.ok || p.ok({ night, wet: this.wet, sinceRain: this.sinceRain }))).map((p): [number, () => void] => [p.weight, () => this.perk(p, riderSpeed, biome, night)]),
       ]
       let roll = Math.random() * options.reduce((sum, o) => sum + o[0], 0)
       for (const [weight, go] of options) {
@@ -863,7 +871,7 @@ export class Wildlife {
       this.nextPerk = 20
       return
     }
-    const made = p.make({ speed: riderSpeed, biome, side: this.runwaySide, night, z, sound: (name, volume) => this.onSound?.(name, volume), shake: (v) => (this.rumble = Math.max(this.rumble, v)) })
+    const made = p.make({ speed: riderSpeed, biome, side: this.runwaySide, night, z, sound: (name, volume) => this.onSound?.(name, volume), shake: (v) => (this.rumble = Math.max(this.rumble, v)), darken: (v) => (this.darken = Math.max(this.darken, v)) })
     for (const actor of Array.isArray(made) ? made : [made]) this.add(actor)
   }
 

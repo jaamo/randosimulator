@@ -108,6 +108,8 @@ export class World {
     this.atmosphere.mood = biome === 'moon' ? 'space' : biome === 'swamp' ? 'swamp' : biome === 'wasteland' ? 'wasteland' : 'normal'
     this.wildlife.runwaySide = this.road.side
     this.wildlife.runwayClear = this.road.biomeAt(-260) === 'airport'
+    this.wildlife.wet = this.atmosphere.wet
+    this.atmosphere.eclipse += (this.wildlife.darken - this.atmosphere.eclipse) * Math.min(1, dt * 3)
     this.atmosphere.update(dt, speed)
     this.wildlife.update(dt, scroll, speed, this.road.biome, this.atmosphere.night)
     this.cockpit.update(dt, speed, effort, this.atmosphere.night)
