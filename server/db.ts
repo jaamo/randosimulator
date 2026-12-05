@@ -1,0 +1,97 @@
+import { createClient, type Client } from '@libsql/client'
+import { mkdirSync } from 'node:fs'
+import type { DrinkState, RideState } from '../shared/game.js'
+
+export interface UserRow {
+  id: string
+  name: string
+  picture: string
+  /** Total km over all bikes. */
+  distance: number
+  best_distance: number
+  bike: number
+  bike_km: number
+  food: number
+  tank: number
+  boost: number
+  drink_day: string
+  drink_at: number
+  drink_state: string
+  /** Last time the game was heard from; the ride is stored as of this moment. */
+  updated_at: number
+  created_at: number
+}
+
+let ready: Promise<Client> | undefined
+
+/** Opens the database once per process: Turso when configured, a local file otherwise. */
+export function db(): Promise<Client> {
+  ready ??= (async () => {
+    const url = process.env.TURSO_DATABASE_URL
+    if (!url) {
+      if (process.env.VERCEL) throw new Error('TURSO_DATABASE_URL is not set')
+      mkdirSync('data', { recursive: true })
+    }
+    const client = createClient({
+      url: url || 'file:data/local.db',
+      authToken: process.env.TURSO_AUTH_TOKEN || undefined,
+    })
+    await client.execute(`
+      CREATE TABLE IF NOT EXISTS users (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        picture TEXT NOT NULL DEFAULT '',
+        distance REAL NOT NULL DEFAULT 0,
+        best_distance REAL NOT NULL DEFAULT 0,
+        bike INTEGER NOT NULL DEFAULT 0,
+        bike_km REAL NOT NULL DEFAULT 0,
+        food INTEGER NOT NULL DEFAULT 0,
+        tank REAL NOT NULL DEFAULT 3600,
+        boost REAL NOT NULL DEFAULT 0,
+        drink_day TEXT NOT NULL DEFAULT '',
+        drink_at INTEGER NOT NULL DEFAULT 0,
+        drink_state TEXT NOT NULL DEFAULT '',
+        updated_at INTEGER NOT NULL,
+        created_at INTEGER NOT NULL
+      )`)
+    // Databases from before bikes and the food ladder: add the columns and start every ride over,
+    // since distances earned under the old rules do not compare.
+    const columns = (await client.execute('PRAGMA table_info(users)')).rows.map((r) => String(r.name))
+    if (!columns.includes('bike_km')) {
+      for (const column of [
+        'bike INTEGER NOT NULL DEFAULT 0',
+        'bike_km REAL NOT NULL DEFAULT 0',
+        'food INTEGER NOT NULL DEFAULT 0',
+        'tank REAL NOT NULL DEFAULT 3600',
+        'boost REAL NOT NULL DEFAULT 0',
+        "drink_day TEXT NOT NULL DEFAULT ''",
+        'drink_at INTEGER NOT NULL DEFAULT 0',
+        "drink_state TEXT NOT NULL DEFAULT ''",
+      ]) {
+        await client.execute(`ALTER TABLE users ADD COLUMN ${column}`)
+      }
+      await client.execute({ sql: 'UPDATE users SET distance = 0, best_distance = 0, updated_at = ?', args: [Date.now()] })
+    }
+    await client.execute('CREATE INDEX IF NOT EXISTS users_best ON users (best_distance DESC)')
+    return client
+  })()
+  ready.catch(() => (ready = undefined))
+  return ready
+}
+
+export async function getUser(id: string): Promise<UserRow | undefined> {
+  const res = await (await db()).execute({ sql: 'SELECT * FROM users WHERE id = ?', args: [id] })
+  return res.rows[0] as unknown as UserRow | undefined
+}
+
+export async function saveRide(id: string, ride: RideState, drink: DrinkState, now: number) {
+  await (await db()).execute({
+    sql: `UPDATE users SET distance = ?, bike = ?, bike_km = ?, food = ?, tank = ?, boost = ?,
+          drink_day = ?, drink_at = ?, drink_state = ?, updated_at = ?,
+          best_distance = MAX(best_distance, ?) WHERE id = ?`,
+    args: [
+      ride.distance, ride.bike, ride.bikeKm, ride.food, ride.tank, ride.boost,
+      drink.day, drink.at, drink.state, now, ride.distance, id,
+    ],
+  })
+}

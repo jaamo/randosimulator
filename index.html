@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="theme-color" content="#9bb4f7" />
+    <title>Rando Cyclist Simulator</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚴</text></svg>" />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <canvas id="scene"></canvas>
+
+    <div id="hud">
+      <header class="top">
+        <div class="panel ride">
+          <div class="stat">
+            <span class="value" id="speed">10.0</span>
+            <span class="unit">km/h</span>
+          </div>
+          <div class="stat">
+            <span class="value" id="distance">0.00</span>
+            <span class="unit">km</span>
+          </div>
+          <div class="level">
+            <div class="level-head">
+              <strong id="level"></strong>
+              <span id="level-next"></span>
+            </div>
+            <div class="meter"><div id="level-fill"></div></div>
+          </div>
+        </div>
+
+        <div class="panel energy" id="energy-panel">
+          <span class="energy-label">Energy</span>
+          <div class="meter big"><div id="energy-fill"></div></div>
+          <span class="energy-value" id="energy-value">60 min</span>
+          <span class="boost" id="boost" hidden></span>
+          <span class="energy-hint" id="energy-hint"></span>
+        </div>
+
+        <nav class="actions">
+          <span class="chip" id="weather" title="Weather">☀️ Sunny</span>
+          <button id="btn-top" title="Top list">🏆 <span class="label">Top list</span></button>
+          <button id="btn-light" title="Bike light (L)">💡</button>
+          <button id="btn-sound" title="Sound">🔊</button>
+          <button id="btn-restart" title="Restart the ride">↺</button>
+          <button id="btn-account" title="Account">Sign in</button>
+        </nav>
+      </header>
+
+      <div id="toasts"></div>
+
+      <footer class="bottom">
+        <button id="btn-drink" class="drink" hidden>
+          <span class="icon">🥤</span>
+          <span><strong>Energy drink!</strong><small id="drink-left"></small></span>
+        </button>
+        <div id="foods">
+          <button id="btn-food" class="food">
+            <span class="key">Space</span>
+            <span class="icon" id="food-icon"></span>
+            <span class="name" id="food-name"></span>
+            <span class="gain" id="food-gain"></span>
+            <span class="pips"><i></i><i></i><i></i></span>
+          </button>
+          <button id="btn-upgrade" class="upgrade" hidden>
+            <span class="icon">🚴</span>
+            <span><strong>New bike!</strong><small id="upgrade-name"></small></span>
+          </button>
+        </div>
+      </footer>
+    </div>
+
+    <dialog id="dialog">
+      <button class="close" id="dialog-close" aria-label="Close">×</button>
+      <div id="dialog-body"></div>
+    </dialog>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

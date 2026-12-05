@@ -1,0 +1,141 @@
+import { BIKES, FOODS } from '../shared/game'
+import type { Game } from './game'
+import { WEATHER, type WeatherKind } from './scene/atmosphere'
+import { BIOME_LABELS, BIOMES, type Biome } from './scene/road'
+import type { World } from './scene/world'
+
+/** Test menu, shown when the page is opened with #debug in the URL. */
+export function showDebugMenu(game: Game, world: World) {
+  if (document.getElementById('debug')) return
+  const panel = document.createElement('aside')
+  panel.id = 'debug'
+  panel.className = 'panel'
+
+  const heading = (text: string) => {
+    const h = document.createElement('h3')
+    h.textContent = text
+    panel.append(h)
+  }
+  const button = (text: string, onClick: () => void) => {
+    const b = document.createElement('button')
+    b.textContent = text
+    b.addEventListener('click', onClick)
+    return b
+  }
+
+  const paused = () => {
+    note.textContent = game.user ? 'Saving to your account is paused until you restart the ride or reload.' : 'Saving is paused until you restart the ride or reload.'
+  }
+
+  const select = (options: [string, string][], onPick: (value: string) => void) => {
+    const s = document.createElement('select')
+    for (const [value, text] of options) s.append(new Option(text, value))
+    s.addEventListener('change', () => onPick(s.value))
+    s.addEventListener('keydown', (e) => e.stopPropagation())
+    panel.append(s)
+    return s
+  }
+
+  // --- progress ---
+  heading('Bike')
+  const bike = select(BIKES.map((b, i): [string, string] => [String(i), `${b.icon} ${b.name}`]), () => setProgress())
+  heading('Food')
+  const food = select(FOODS.map((f, i): [string, string] => [String(i), `${i + 1}. ${f.icon} ${f.name}`]), () => setProgress())
+  bike.value = String(game.ride.bike)
+  food.value = String(game.foodLevel)
+  const setProgress = () => {
+    game.setProgress(Number(bike.value), Number(food.value))
+    paused()
+  }
+  heading('Ride')
+  panel.append(
+    button('🪫 Empty the tank', () => (game.debug({ tank: 0 }), paused())),
+    button('⏩ 1 km before the next unlock', () => {
+      const b = game.bike
+      const next = b.unlocks[game.foodLevel + 1] ?? b.upgradeKm
+      if (next !== null) game.debug({ bikeKm: next - 1 })
+      paused()
+    }),
+    button('🥤 Offer an energy drink', () => (game.offerDrink(), paused())),
+  )
+
+  // --- environment ---
+  heading('Environment')
+  select(
+    [['', 'Automatic'], ...BIOMES.map((b): [string, string] => [b, BIOME_LABELS[b]])],
+    (value) => value && world.road.setBiome(value as Biome),
+  )
+
+  // --- perks ---
+  heading('Spawn')
+  const spawner = select(
+    [
+      ['', 'Pick one…'],
+      ['cheer', 'Cheering people'],
+      ['camp', 'Camping cyclists'],
+      ['dog', 'Dog'],
+      ['cat', 'Cat'],
+      ['plane', 'Airplane'],
+      ['car', 'Car'],
+      ['birds', 'Birds'],
+      ['fox', 'Fox'],
+      ['squirrel', 'Squirrel'],
+      ['moose', 'Moose'],
+    ],
+    (value) => {
+      if (value) world.wildlife.spawn(value, game.speed / 3.6, world.road.biome)
+      spawner.value = ''
+    },
+  )
+
+  // --- weather ---
+  heading('Weather')
+  const weatherButtons = new Map<WeatherKind | 'auto', HTMLButtonElement>()
+  const mark = (active: WeatherKind | 'auto') => weatherButtons.forEach((b, key) => b.classList.toggle('on', key === active))
+  const auto = button('🎲 Automatic', () => {
+    world.atmosphere.holdWeather(null)
+    mark('auto')
+  })
+  weatherButtons.set('auto', auto)
+  panel.append(auto)
+  for (const kind of Object.keys(WEATHER) as WeatherKind[]) {
+    const b = button(`${WEATHER[kind].icon} ${WEATHER[kind].label}`, () => {
+      world.atmosphere.holdWeather(kind)
+      mark(kind)
+    })
+    weatherButtons.set(kind, b)
+    panel.append(b)
+  }
+  mark('auto')
+
+  // --- time of day ---
+  heading('Time of day')
+  const clock = document.createElement('input')
+  clock.type = 'range'
+  clock.min = '0'
+  clock.max = '24'
+  clock.step = '0.25'
+  const label = document.createElement('small')
+  const showTime = (pinned: boolean) => {
+    const h = world.atmosphere.hour
+    const text = `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`
+    label.textContent = pinned ? `Pinned at ${text}` : `Following the clock (${text})`
+    clockButton.classList.toggle('on', !pinned)
+  }
+  const clockButton = button('🕒 Real time', () => {
+    world.atmosphere.holdTime(null)
+    clock.value = String(world.atmosphere.hour)
+    showTime(false)
+  })
+  clock.addEventListener('input', () => {
+    world.atmosphere.holdTime(Number(clock.value))
+    showTime(true)
+  })
+  clock.value = String(world.atmosphere.hour)
+  panel.append(clockButton, clock, label)
+  showTime(false)
+
+  const note = document.createElement('small')
+  panel.append(note)
+  document.body.append(panel)
+}
