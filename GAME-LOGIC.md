@@ -126,21 +126,82 @@ announced and comes up a few hundred metres ahead.
 | Grass field | 50 km |
 | Suburb | 120 km |
 | City | 300 km |
+| Industrial area | 500 km |
 | Bridge | 700 km |
+| Swamp | 1,000 km |
 | Desert | 1,500 km |
 | Snowy forest | 3,000 km |
 | Mountain ridge | 6,000 km |
+| Wasteland | 9,000 km |
+| The Moon | 14,000 km |
+| Airport | 20,000 km |
+
+The airport is the last thing to open: the road runs between the terminal and the runway, and
+airliners come in to land right over the rider's head.
 
 Total distance carries over from bike to bike, so a new bike keeps its scenery. Restarting the
 ride closes them again. Scenery is only for show: it changes nothing about speed or energy.
 
+## Weather
+
+Sun, part cloud, cloud, fog and rain come and go at random everywhere. Two things are tied to place:
+
+- **Snowstorm**: only in the snowy forest. Riding into it there is a 40% chance of one; it never
+  follows the rider out. Snow blows level into the rider's face and visibility drops.
+- **Thunderstorm**: with rain (60%) or heavy cloud (35%) a thundercloud sits on the horizon, with
+  flashes, bolts and late thunder.
+
+Weather is for show, like the scenery: a headwind does not slow the bike.
+
+## Rare sights
+
+Every few minutes (150 to 390 seconds) something turns up along the road. What it is depends on
+where the road is. The weight is the chance relative to the others on offer in that place; the
+list lives in `src/scene/perks.ts`.
+
+| Sight | Where | Weight |
+| --- | --- | --- |
+| Rats on the road | Wasteland | 6 |
+| Dog, cat, airplane, camping cyclists | Most places | 2.5–4 |
+| Campervan, motorcycle | Most roads | 4 |
+| Climbers on a rock spire | Mountain ridge | 4 |
+| Tractor ploughing, with gulls | Farm fields | 3.5 |
+| Swimmers | Lake | 3.5 |
+| Tractor with a hay trailer on the road | Fields, grass, forest, lake | 3 |
+| Campfire with friends and a guitar | Forest, lake, snow | 3 |
+| Treehouse | Forest | 3 |
+| Forest machine felling trees | Forest, snow | 2.5 |
+| Wolf pack crossing | Forest, snow, ridge | 2.5 |
+| Helicopter | Anywhere on Earth | 2.5 |
+| Bear rearing up | Forest, snow | 2 |
+| Container ship | Lake, bridge | 2 |
+| Tornado | Desert, wasteland | 1.5 |
+| Forest techno party | Forest | 1.5 |
+| Massive robot crossing the road | Industrial area | 1.5 |
+| Shark fin | Lake | 1.2 |
+| Avalanche | Mountain ridge | 1.2 |
+| Giant monster wading through town | City | 1.2 |
+| Tank | Wasteland | 1 |
+| Whale breaching | Lake, bridge | 0.8 |
+| Knights fighting | Grass, fields, forest, ridge | 0.8 |
+| Distant missile strike | Wasteland | 0.8 |
+| Distant rocket launch | The Moon, industrial area | 0.8 |
+| UFO (takes a cow over the fields) | Anywhere on Earth | 0.7 |
+| Dragon | Open country | 0.6 |
+| Fighter jets dogfighting | Most places | 0.6 |
+
+Nothing but the rocket launch happens on the Moon. Sights change nothing about speed or energy.
+
 ## What each bike looks like
 
-| Bike | Cockpit | Hands |
-| --- | --- | --- |
-| Steel hybrid | Flat bar with leather grips, bell, wicker basket | Bare |
-| Lightweight randonneur | Drop bar, clip-on aero bars, roll bag | Gloves |
-| Carbon bike | One-piece carbon bar, carbon aero bars, deep rim, slim bag | Gloves and a sports watch |
+| Bike | Cockpit | Hands | Cycling computer |
+| --- | --- | --- | --- |
+| Steel hybrid | Flat bar with leather grips, bell, wicker basket | Bare | Small black-and-white screen: speed only |
+| Lightweight randonneur | Drop bar, clip-on aero bars, roll bag | Gloves | Colour screen: speed and distance |
+| Carbon bike | One-piece carbon bar, carbon aero bars, deep rim, slim bag | Gloves, a sports watch and a black jersey | Colour screen: speed, distance, power, cadence and a map |
+
+Power and cadence on the carbon bike's computer are for show. They are worked out from the speed
+and play no part in the rules.
 
 ## Energy drink
 

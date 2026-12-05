@@ -4,18 +4,23 @@ import { Game } from './game'
 import type { BikeId } from './scene/cockpit'
 import type { Biome } from './scene/road'
 import { World } from './scene/world'
+import { Lens } from './lens'
 import { Hud } from './ui'
 
 const game = new Game()
 const sound = new Sound()
 const world = new World(document.getElementById('scene') as HTMLCanvasElement, [...FOODS, DRINK].map((f) => f.id))
 const hud = new Hud(game, sound)
+const lens = new Lens()
 
 hud.onEat = (food) => world.cockpit.eat(food.id)
 hud.onLight = (on) => (world.cockpit.lightOn = on)
 hud.restoreLight()
 world.cockpit.onBite = (id) => sound.eat(id)
 world.wildlife.onBark = () => sound.bark()
+world.wildlife.onJet = () => sound.jet()
+world.wildlife.onSound = (name, volume) => sound.effect(name, volume)
+world.atmosphere.onLightning = () => sound.thunder()
 world.atmosphere.onWeatherChange = (kind) => hud.setWeather(kind)
 
 game.onUnlock = (food) => {
@@ -61,12 +66,14 @@ function frame(now: number) {
   game.tick()
   world.wildlife.playerName = game.user?.name ?? ''
   if (game.awayGain) welcomeBack()
+  world.motionBlur = game.bike.id === 'carbon'
   world.update(dt, game.speed, game.energy)
   world.cockpit.setBike(game.bike.id as BikeId)
   if (game.scenery !== scenery) allowScenery()
   scenery = game.scenery
-  world.cockpit.setReadout(game.speed, formatDistance(game.distance), game.bike.id)
-  sound.update(dt, game.speed / 3.6, world.atmosphere.rain, world.wildlife.carNearness, world.atmosphere.night < 0.5 && world.atmosphere.rain < 0.3)
+  world.cockpit.setReadout(game.speed, formatDistance(game.distance), game.distance)
+  sound.update(dt, game.speed / 3.6 + world.atmosphere.storm * 16, world.atmosphere.wet, Math.max(world.wildlife.carNearness, world.wildlife.rumble), world.atmosphere.night < 0.5 && world.atmosphere.wet < 0.3 && world.road.biome !== 'moon')
+  lens.update(dt, world.atmosphere.wet)
   hud.render()
   requestAnimationFrame(frame)
 }

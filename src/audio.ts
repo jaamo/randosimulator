@@ -136,6 +136,52 @@ export class Sound {
     }
   }
 
+  /** An airliner passing right overhead: a rising whine over a long roar. */
+  jet() {
+    this.burst(7, 0.9, 260, 0.6)
+    this.burst(6, 0.5, 900, 1.2)
+    this.tone(700, 3.2, 0.05, 'sawtooth', 2400, 0.2)
+    this.tone(2400, 3.5, 0.04, 'sawtooth', 500, 3.2)
+  }
+
+  /** Sounds of the rarer sights along the road. `v` is how near it is, 0..1. */
+  effect(name: string, v = 1) {
+    if (v <= 0.01) return
+    const n = (d: number, vol: number, f: number, delay = 0) => this.burst(d, vol * v, f, delay)
+    const o = (f: number, d: number, vol: number, type: OscillatorType = 'sine', to?: number, delay = 0) => this.tone(f, d, vol * v, type, to, delay)
+    switch (name) {
+      case 'kick': o(150, 0.22, 0.3, 'sine', 42); break
+      case 'hat': n(0.05, 0.12, 7000); break
+      case 'synth': for (let i = 0; i < 4; i++) o([220, 262, 330, 262][i], 0.1, 0.05, 'sawtooth', undefined, i * 0.114); break
+      case 'strum': for (let i = 0; i < 4; i++) o([196, 247, 294, 392][i], 0.5, 0.035, 'triangle', undefined, i * 0.025); break
+      case 'chop': n(0.06, 0.35, 180); break
+      case 'gun': n(0.04, 0.12, 1800); break
+      case 'clang': o(1900, 0.25, 0.07, 'square', 1500); o(2850, 0.18, 0.04, 'triangle'); n(0.04, 0.2, 4000); break
+      case 'saw': o(310, 1.3, 0.05, 'sawtooth', 520); n(1.3, 0.12, 2600); break
+      case 'crack': for (let i = 0; i < 4; i++) n(0.06, 0.4, 1200 + i * 300, i * 0.12); break
+      case 'thud': o(90, 0.4, 0.4, 'sine', 35); n(0.5, 0.3, 300); break
+      case 'stomp': o(70, 0.5, 0.5, 'sine', 28); n(0.5, 0.35, 120); break
+      case 'boom': o(60, 1.6, 0.5, 'sine', 24, 1.2); n(3.5, 0.7, 110, 1.2); n(2.5, 0.3, 400, 1.3); break
+      case 'rumble': n(9, 0.5, 80); n(8, 0.25, 220, 0.5); break
+      case 'roar': o(160, 1.6, 0.16, 'sawtooth', 70); o(233, 1.4, 0.1, 'sawtooth', 95); n(1.6, 0.4, 500); break
+      case 'howl': o(330, 1.8, 0.07, 'sine', 520); o(520, 1.2, 0.06, 'sine', 380, 1.7); break
+      case 'horn': o(110, 2.2, 0.14, 'sawtooth'); o(165, 2.2, 0.08, 'sawtooth'); break
+      case 'splash': n(1.2, 0.5, 1800); n(0.8, 0.3, 500, 0.1); break
+      case 'ufo': o(600, 3, 0.04, 'sine', 900); o(905, 3, 0.03, 'sine', 610); break
+      case 'motorbike': o(90, 4, 0.1, 'sawtooth', 240); o(180, 4, 0.05, 'square', 480); break
+      case 'jetpass': n(4, 0.8, 400); o(1800, 3, 0.03, 'sawtooth', 400); break
+      case 'launch': n(14, 0.8, 90, 0.5); n(12, 0.4, 300, 0.8); break
+    }
+  }
+
+  /** Thunder from a storm on the horizon: late, low and long. */
+  thunder() {
+    const delay = 1.5 + Math.random() * 2.5
+    this.burst(3.5, 0.55, 90, delay)
+    this.burst(2.2, 0.35, 160, delay + 0.25)
+    this.burst(4, 0.3, 60, delay + 0.9)
+  }
+
   /** A dog at the roadside. */
   bark() {
     this.tone(420 + Math.random() * 160, 0.09, 0.09, 'sawtooth', 250)

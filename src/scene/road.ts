@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { Builder, GEO, hash2, part, seeded, type Rng } from './lowpoly'
 import * as props from './props'
 
-export const BIOMES = ['forest', 'lake', 'field', 'meadow', 'desert', 'suburb', 'city', 'ridge', 'bridge', 'snow'] as const
+export const BIOMES = ['forest', 'lake', 'field', 'meadow', 'desert', 'suburb', 'city', 'ridge', 'bridge', 'snow', 'industrial', 'airport', 'swamp', 'moon', 'wasteland'] as const
 export type Biome = (typeof BIOMES)[number]
 
 export const BIOME_LABELS: Record<Biome, string> = {
@@ -16,7 +16,15 @@ export const BIOME_LABELS: Record<Biome, string> = {
   ridge: 'Mountain ridge',
   bridge: 'Bridge',
   snow: 'Snowy forest',
+  industrial: 'Industrial area',
+  airport: 'Airport',
+  swamp: 'Swamp',
+  moon: 'The Moon',
+  wasteland: 'Wasteland',
 }
+
+/** Distance from the road centre to the middle of the airport's runway. */
+export const RUNWAY = 40
 
 /** How far below the bridge deck the water is. */
 const BRIDGE_DROP = 9
@@ -56,6 +64,11 @@ const GROUND: Record<Biome, { near: string; far: string; bumps: number }> = {
   ridge: { near: '#cbc6e2', far: '#aaa6cc', bumps: 4 },
   bridge: { near: '#eadfc4', far: '#e2d6bc', bumps: 0 },
   snow: { near: '#f8f7fd', far: '#e6eaf8', bumps: 1.8 },
+  industrial: { near: '#d9d4de', far: '#cfcad8', bumps: 0.12 },
+  airport: { near: '#c4e39c', far: '#b6dc98', bumps: 0 },
+  swamp: { near: '#a9c08a', far: '#8fae80', bumps: 1.0 },
+  moon: { near: '#cfcfda', far: '#b7b7c6', bumps: 2.4 },
+  wasteland: { near: '#dcc3a2', far: '#caa98a', bumps: 1.3 },
 }
 
 const smooth = (t: number) => {
@@ -86,6 +99,10 @@ function biomeHeight(biome: Biome, plan: Plan | null, col: number, g: number): n
   let h = noise * Math.min(cfg.bumps, Math.max(0, (d - 5) * 0.07))
   // Dunes: long rolling waves on top of the noise.
   if (biome === 'desert') h = (noise * 0.4 + Math.sin(col * 0.8 + g * 0.35)) * Math.min(cfg.bumps, Math.max(0, (d - 4) * 0.09))
+  // Swamp: most of the ground away from the road sinks below the water, leaving hummocks.
+  if (biome === 'swamp') h = noise * cfg.bumps * smooth((d - 2) / 5) - 0.62 * smooth((d - 3) / 7)
+  // The Moon: a rim of grey mountains closes off the horizon.
+  if (biome === 'moon') h += Math.max(0, d - 62) * 0.55
   if (biome === 'lake' && plan && Math.sign(x - ROAD_X) === plan.lakeSide) {
     const past = d + EDGE - shoreAt(plan, g)
     if (past > 0) h = -Math.min(1.2, past * 0.3)
@@ -164,6 +181,7 @@ function buildChunk(plan: Plan): { mesh: THREE.Mesh; animate?: Animate } {
     c2.set(cfg.near).lerp(new THREE.Color(cfg.far), smooth((d - 4) / 10))
     if (biome === 'field' && d > 6 && i % 2 === 0) c2.multiplyScalar(0.96)
     if (h < -0.12 && biome === 'lake') c2.set('#f6e6bd')
+    if (biome === 'swamp' && h < -0.25) c2.set('#8a9a78')
     if (biome === 'ridge') {
       // Green valley floor, bare rock above it, snow on the heights.
       if (h < -14) c2.set('#a9d3a2')
@@ -257,13 +275,13 @@ function buildChunk(plan: Plan): { mesh: THREE.Mesh; animate?: Animate } {
       if (!dry(s, d, z)) continue
       if (r.chance(0.2)) place(s, d + 1, z, () => props.rock(b, r, 0.5))
       else if (plan.biome === 'snow') place(s, d + 0.6, z, () => props.snowDrift(b, r), 1, 0, 0.15)
-      else place(s, d, z, () => props.tuft(b, r, plan.biome === 'desert' ? '#d9c690' : undefined), 1, 0, 0)
+      else place(s, d, z, () => props.tuft(b, r, plan.biome === 'desert' || plan.biome === 'wasteland' ? '#d9c690' : plan.biome === 'swamp' ? '#9fbf7a' : undefined), 1, 0, 0)
     }
   }
 
   let rower: ReturnType<typeof rowingBoat> | undefined
 
-  if (plan.biome !== 'bridge' && plan.biome !== 'city') {
+  if (plan.biome !== 'bridge' && plan.biome !== 'city' && plan.biome !== 'moon' && plan.biome !== 'airport' && plan.biome !== 'industrial') {
     verge(plan.biome === 'meadow' || plan.biome === 'snow' ? 30 : 16)
     place(1, EDGE + 0.5, -CHUNK / 2, () => props.roadPost(b), 1, 0, 0)
   }
@@ -376,6 +394,142 @@ function buildChunk(plan: Plan): { mesh: THREE.Mesh; animate?: Animate } {
       }
     }
     for (let n = 0; n < 12; n++) b.add(GEO.box, '#dcdcf0', [ROAD_X + r.pick([-1.65, 0, 1.65]) + r.range(-0.2, 0.2), 0.03, anyZ()], [r.range(0.3, 0.6), 0.07, r.range(2, 6)], [0, 0, 0], 0.02)
+  } else if (plan.biome === 'industrial') {
+    for (const s of [-1, 1]) {
+      const yaw = s > 0 ? 0 : Math.PI
+      b.add(GEO.box, '#e4dfea', [ROAD_X + s * (EDGE + 1), 0.04, mid], [2, 0.1, CHUNK], [0, 0, 0], 0.015)
+      b.push(ROAD_X + s * (EDGE + 2.3), 0, 0)
+      props.meshFence(b, CHUNK)
+      b.pop()
+      const kind = r.next()
+      if (kind < 0.5) {
+        const w = r.range(18, 26), len = r.range(26, 38), h = r.range(8, 13)
+        place(s, EDGE + 6 + w / 2, -CHUNK / 2 + r.range(-3, 3), () => props.factory(b, r, w, len, h), 1, yaw, 0)
+        for (let n = 0; n < 2; n++) place(s, EDGE + 9 + w + r.range(0, 8), anyZ(), () => props.chimney(b, r, r.range(22, 38)), 1, 0, 0)
+      } else if (kind < 0.75) {
+        for (let n = 0; n < 4; n++) place(s, EDGE + r.range(9, 30), -6 - n * 11, () => props.tank(b, r), 1, yaw, 0)
+      } else {
+        for (let n = 0; n < 5; n++) place(s, EDGE + r.range(7, 26), -5 - n * 9, () => props.containers(b, r), 1, r.pick([0, Math.PI / 2]), 0)
+      }
+      for (let n = 0; n < 3; n++) place(s, r.range(58, 95), anyZ(), () => (r.chance(0.3) ? props.coolingTower(b) : props.chimney(b, r, r.range(30, 52))), 1, 0, 0)
+      for (const lz of [-12, -36]) place(s, EDGE + 0.6, lz, () => props.streetLamp(b), 1, yaw, 0)
+    }
+    if (r.chance(0.3)) {
+      b.push(ROAD_X, 0, -r.range(10, 38))
+      props.pipeBridge(b, (EDGE + 1.4) * 2)
+      b.pop()
+    }
+  } else if (plan.biome === 'airport') {
+    // The road runs between the runway on one side and the apron and terminal on the other.
+    const S = plan.lakeSide
+    const T = -S
+    const yawT = T > 0 ? 0 : Math.PI
+    for (const s of [-1, 1]) {
+      b.push(ROAD_X + s * (EDGE + 2.5), 0, 0)
+      props.meshFence(b, CHUNK)
+      b.pop()
+    }
+    const rx = ROAD_X + S * RUNWAY
+    b.add(GEO.box, '#9a95b3', [rx, 0.03, mid], [44, 0.08, CHUNK], [0, 0, 0], 0.012)
+    for (let z = 0; z < CHUNK; z += 12) {
+      b.add(GEO.box, '#fff8ec', [rx, 0.05, -z - 3], [0.9, 0.08, 6], [0, 0, 0], 0)
+      for (const e of [-1, 1]) b.add(GEO.box, '#ffe9a8', [rx + e * 22.8, 0.22, -z - 1], [0.3, 0.44, 0.3], [0, 0, 0], 0)
+    }
+    for (const e of [-1, 1]) b.add(GEO.box, '#fff8ec', [rx + e * 20.6, 0.05, mid], [0.45, 0.08, CHUNK], [0, 0, 0], 0)
+    // Blue taxi lights and distance boards between the fence and the runway.
+    for (let z = 0; z < CHUNK; z += 8) b.add(GEO.box, '#8fb4ff', [ROAD_X + S * (EDGE + 6), 0.18, -z - 2], [0.22, 0.36, 0.22], [0, 0, 0], 0)
+    if (r.chance(0.5)) b.add(GEO.box, '#3b3560', [ROAD_X + S * (EDGE + 9), 0.7, anyZ()], [0.3, 1.1, 1.8], [0, 0, 0], 0)
+    if (r.chance(0.3)) place(S, EDGE + 7, anyZ(), () => props.windsock(b), 1, 0, 0)
+    for (let n = 0; n < 12; n++) place(S, r.range(72, 99), anyZ(), () => props.pine(b, r), r.range(1.2, 1.8))
+
+    b.add(GEO.box, '#e4dfec', [ROAD_X + T * (EDGE + 41), 0.03, mid], [72, 0.07, CHUNK], [0, 0, 0], 0.012)
+    b.add(GEO.box, '#ffd97a', [ROAD_X + T * (EDGE + 14), 0.05, mid], [0.3, 0.08, CHUNK], [0, 0, 0], 0)
+    // Nose pointing away from the road, towards the terminal.
+    const noseIn = -T * (Math.PI / 2)
+    const kind = r.next()
+    if (kind < 0.5) {
+      place(T, EDGE + 66, -CHUNK / 2, () => props.terminal(b, r, CHUNK), 1, yawT, 0)
+      for (const z of [-12, -36]) {
+        place(T, EDGE + 57, z + 5.5, () => props.jetBridge(b, 9), 1, yawT, 0)
+        if (r.chance(0.8)) place(T, EDGE + 31, z, () => props.airliner(b, r), 1, noseIn, 0)
+      }
+    } else if (kind < 0.75) {
+      for (const z of [-12, -38]) place(T, EDGE + 58, z, () => props.hangar(b, r), 1, yawT, 0)
+      place(T, EDGE + 28, -r.range(14, 34), () => props.airliner(b, r), 0.8, noseIn + r.range(-0.6, 0.6), 0)
+    } else {
+      for (const z of [-10, -36]) if (r.chance(0.75)) place(T, EDGE + r.range(30, 46), z, () => props.airliner(b, r), 1, noseIn + r.range(-0.3, 0.3), 0)
+      place(T, EDGE + r.range(60, 70), -r.range(8, 40), () => props.controlTower(b), 1, 0, 0)
+    }
+    for (let n = 0; n < 2; n++) place(T, EDGE + r.range(8, 20), anyZ(), () => props.baggageCarts(b, r), 1, r.chance(0.5) ? 0 : Math.PI, 0)
+  } else if (plan.biome === 'swamp') {
+    const water = new THREE.PlaneGeometry(220, CHUNK, 14, 4).toNonIndexed()
+    water.deleteAttribute('uv')
+    water.rotateX(-Math.PI / 2)
+    water.translate(ROAD_X, -0.3, -CHUNK / 2)
+    b.paint(water, '#8cae9c', 0.03)
+    b.addRaw(water)
+    for (let n = 0; n < 46; n++) {
+      const d = EDGE + 2 + Math.pow(r.next(), 1.4) * 85
+      const roll = r.next()
+      if (roll < 0.34) place(side(), d, anyZ(), () => props.deadTree(b, r), r.range(0.9, 1.5), undefined, 0.3)
+      else if (roll < 0.62) place(side(), d + 2, anyZ(), () => props.swampTree(b, r), r.range(0.9, 1.5), undefined, 0.3)
+      else if (roll < 0.74) place(side(), d, anyZ(), () => props.stump(b, r), 1, undefined, 0.2)
+      else if (roll < 0.86) place(side(), d, anyZ(), () => props.bush(b, r))
+      else place(side(), d, anyZ(), () => props.rock(b, r, 1.2))
+    }
+    for (let n = 0; n < 34; n++) place(side(), EDGE + r.range(1.5, 45), anyZ(), () => props.reeds(b, r), r.range(1, 1.5), 0, 0)
+    for (let n = 0; n < 30; n++) {
+      b.push(ROAD_X + side() * (EDGE + r.range(5, 70)), -0.27, anyZ())
+      props.lilyPads(b, r)
+      b.pop()
+    }
+    if (r.chance(0.3)) {
+      const s = side()
+      b.push(ROAD_X + s * (EDGE + r.range(12, 24)), -0.3, -r.range(8, CHUNK - 8), s > 0 ? 0 : Math.PI)
+      props.shack(b, r)
+      b.pop()
+    }
+  } else if (plan.biome === 'moon') {
+    for (let n = 0; n < 9; n++) {
+      const size = r.range(2, 9)
+      place(side(), EDGE + size + 2 + r.range(0, 55), anyZ(), () => props.crater(b, r, size), 1, 0, 0.05)
+    }
+    for (let n = 0; n < 55; n++) place(side(), EDGE + 0.5 + Math.pow(r.next(), 1.5) * 90, anyZ(), () => props.moonRock(b, r, r.range(0.3, 2.8)))
+    if (r.chance(0.2)) place(side(), EDGE + r.range(9, 20), -r.range(8, 40), () => props.lander(b), 1, r.range(0, 3), 0)
+    if (r.chance(0.18)) place(side(), EDGE + r.range(4, 12), -r.range(8, 40), () => props.rover(b), 1, r.range(0, 3), 0)
+    if (r.chance(0.25)) {
+      const s = side()
+      place(s, EDGE + r.range(2.5, 5), -r.range(8, 40), () => props.astronaut(b), 1, s > 0 ? 0 : Math.PI, 0)
+    }
+    if (r.chance(0.14)) place(side(), EDGE + r.range(28, 45), -CHUNK / 2, () => props.moonBase(b, r), 1, r.range(0, 3), 0)
+  } else if (plan.biome === 'wasteland') {
+    // The road has not been looked after: cracks, and sand blowing in from the sides.
+    for (let n = 0; n < 12; n++) b.add(GEO.box, '#7d7396', [ROAD_X + r.range(-3, 3), 0.03, anyZ()], [r.range(0.06, 0.14), 0.075, r.range(1.5, 5)], [0, r.range(-0.7, 0.7), 0], 0)
+    for (let n = 0; n < 7; n++) b.add(GEO.dodeca, '#e3caa6', [ROAD_X + side() * ROAD_HALF * r.range(0.65, 1.15), 0, anyZ()], [r.range(1.5, 3.5), 0.22, r.range(2, 6)], [0, r.range(0, 3), 0], 0.03)
+    for (const s of [-1, 1]) {
+      const yaw = s > 0 ? 0 : Math.PI
+      for (let k = 0; k < 2; k++) {
+        if (!r.chance(0.75)) continue
+        const w = r.range(8, 14), len = r.range(8, 16)
+        place(s, EDGE + 5 + w / 2 + r.range(0, 14), -12 - k * 24 + r.range(-4, 4), () => props.ruin(b, r, w, len, r.range(5, 18)), 1, yaw, 0.1)
+      }
+      for (let n = 0; n < 2; n++) place(s, r.range(55, 95), anyZ(), () => props.brokenTower(b, r), 1, 0, 0.5)
+    }
+    for (let n = 0; n < 2; n++) place(1, EDGE + 1.5, -6 - n * 24, () => props.leaningPole(b, r), 1, 0, 0.1)
+    if (r.chance(0.7)) place(side(), EDGE + r.range(0.6, 3), anyZ(), () => props.wreck(b, r), 1, r.range(-0.6, 0.6), 0.05)
+    if (r.chance(0.25)) {
+      // An abandoned car left in the oncoming lane.
+      b.push(ROAD_X - ROAD_HALF / 2, 0, -r.range(8, 40), r.range(2.6, 3.6))
+      props.wreck(b, r)
+      b.pop()
+    }
+    for (let n = 0; n < 14; n++) place(side(), EDGE + r.range(1, 50), anyZ(), () => props.rubble(b, r))
+    for (let n = 0; n < 12; n++) place(side(), EDGE + r.range(3, 80), anyZ(), () => props.deadTree(b, r, '#8a7468'), r.range(0.8, 1.4))
+    for (let n = 0; n < 4; n++) place(side(), EDGE + r.range(1.5, 12), anyZ(), () => props.barrel(b, r), 1, undefined, 0)
+    if (r.chance(0.3)) {
+      const s = side()
+      place(s, EDGE + r.range(5, 9), -r.range(8, 40), () => props.billboard(b, r), 1, s > 0 ? 0.3 : Math.PI - 0.3, 0.1)
+    }
   } else if (plan.biome === 'meadow') {
     for (let n = 0; n < 130; n++) place(side(), EDGE + 0.5 + Math.pow(r.next(), 1.6) * 60, anyZ(), () => props.flowers(b, r), r.range(0.9, 1.6), 0, 0)
     for (let n = 0; n < 45; n++) place(side(), EDGE + r.range(1, 70), anyZ(), () => props.tuft(b, r, '#b5dc84'), r.range(1, 1.8), 0, 0)
@@ -566,6 +720,18 @@ export class Road {
     mesh.position.z = z
     this.group.add(mesh)
     this.chunks.push({ mesh, plan, animate })
+  }
+
+  /** Biome at `z` metres along the road from the rider (negative is ahead). */
+  biomeAt(z: number): Biome {
+    for (const c of this.chunks) if (c.mesh.position.z >= z && c.mesh.position.z - CHUNK < z) return c.plan.biome
+    return this.chunks[this.chunks.length - 1].plan.biome
+  }
+
+  /** Which side of the road the current stretch's lake or runway is on. */
+  get side(): number {
+    for (const c of this.chunks) if (c.mesh.position.z >= 0 && c.mesh.position.z - CHUNK < 0) return c.plan.lakeSide
+    return 1
   }
 
   /** Biome the rider is in right now. */

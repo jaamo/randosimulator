@@ -1,3 +1,4 @@
+import { PERKS } from './scene/perks'
 import { BIKES, FOODS } from '../shared/game'
 import type { Game } from './game'
 import { WEATHER, type WeatherKind } from './scene/atmosphere'
@@ -76,11 +77,13 @@ export function showDebugMenu(game: Game, world: World) {
       ['dog', 'Dog'],
       ['cat', 'Cat'],
       ['plane', 'Airplane'],
+      ['landing', 'Airliner landing (airport)'],
       ['car', 'Car'],
       ['birds', 'Birds'],
       ['fox', 'Fox'],
       ['squirrel', 'Squirrel'],
       ['moose', 'Moose'],
+      ...PERKS.map((p): [string, string] => [p.id, p.label]),
     ],
     (value) => {
       if (value) world.wildlife.spawn(value, game.speed / 3.6, world.road.biome)

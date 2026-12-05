@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { Builder, GEO, flat, part, sceneryMaterial } from './lowpoly'
+import { Builder, GEO, flat, hash2, part, sceneryMaterial } from './lowpoly'
 
 type V3 = [number, number, number]
 
@@ -168,6 +168,141 @@ const EAT_BITE = 1.08
 const GRIP: Pose = { pos: [0.29, 0.052, 0.078], rot: [-0.12, 0.14, 0] }
 
 export type BikeId = 'hybrid' | 'randonneur' | 'carbon'
+
+interface Screen {
+  group: THREE.Group
+  canvas: HTMLCanvasElement
+  texture: THREE.CanvasTexture
+}
+
+/** A cycling computer: a body with a canvas-backed display on top. Sizes in metres, canvas in pixels. */
+function buildScreen(body: [number, number], display: [number, number], pixels: [number, number], color: string): Screen {
+  const group = new THREE.Group()
+  group.add(part(GEO.box, color, [0, 0, 0], [body[0], 0.018, body[1]]))
+  const canvas = document.createElement('canvas')
+  canvas.width = pixels[0]
+  canvas.height = pixels[1]
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.colorSpace = THREE.SRGBColorSpace
+  texture.anisotropy = 8
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(display[0], display[1]), new THREE.MeshBasicMaterial({ map: texture, fog: false }))
+  face.rotation.x = -Math.PI / 2
+  face.position.y = 0.0095
+  group.add(face)
+  return { group, canvas, texture }
+}
+
+const FONT = 'system-ui, sans-serif'
+
+/** Steel hybrid: a small black-and-white LCD that shows the speed and nothing else. */
+function drawBasic(c: CanvasRenderingContext2D, speed: number) {
+  c.fillStyle = '#c3cbb6'
+  c.fillRect(0, 0, 200, 128)
+  c.fillStyle = '#1c1f1a'
+  c.textAlign = 'right'
+  c.font = `800 78px ${FONT}`
+  c.fillText(speed.toFixed(1), 186, 84)
+  c.font = `700 20px ${FONT}`
+  c.fillText('KM/H', 186, 114)
+}
+
+/** Randonneur: colour screen with speed and distance. */
+function drawColour(c: CanvasRenderingContext2D, speed: number, distance: string) {
+  c.fillStyle = '#1c2540'
+  c.fillRect(0, 0, 192, 288)
+  c.fillStyle = '#f0627e'
+  c.fillRect(0, 0, 192, 10)
+  c.textAlign = 'center'
+  c.fillStyle = '#7fd6c2'
+  c.font = `700 20px ${FONT}`
+  c.fillText('SPEED KM/H', 96, 44)
+  c.fillStyle = '#ffffff'
+  c.font = `800 86px ${FONT}`
+  c.fillText(speed.toFixed(1), 96, 124)
+  c.fillStyle = '#34406a'
+  c.fillRect(14, 148, 164, 4)
+  c.fillStyle = '#ffd97a'
+  c.font = `700 20px ${FONT}`
+  c.fillText('DISTANCE KM', 96, 190)
+  c.fillStyle = '#ffffff'
+  c.font = `800 ${distance.length > 6 ? 44 : 56}px ${FONT}`
+  c.fillText(distance, 96, 250)
+}
+
+/** Carbon bike: speed, distance, power, cadence and a map that scrolls with the ride. */
+function drawPro(c: CanvasRenderingContext2D, speed: number, distance: string, km: number, watts: number, cadence: number) {
+  c.fillStyle = '#12162a'
+  c.fillRect(0, 0, 256, 400)
+  c.textAlign = 'center'
+  const cell = (x: number, y: number, label: string, value: string, color: string, size: number) => {
+    c.fillStyle = color
+    c.font = `700 15px ${FONT}`
+    c.fillText(label, x, y)
+    c.fillStyle = '#ffffff'
+    c.font = `800 ${size}px ${FONT}`
+    c.fillText(value, x, y + size * 0.92)
+  }
+  cell(72, 24, 'SPEED KM/H', speed.toFixed(1), '#7fd6c2', 64)
+  cell(194, 24, 'DIST KM', distance, '#ffd97a', distance.length > 5 ? 26 : 34)
+  cell(64, 116, 'POWER W', String(watts), '#f0627e', 50)
+  cell(192, 116, 'CADENCE', String(cadence), '#8f9fe0', 50)
+  c.fillStyle = '#2c3358'
+  c.fillRect(128, 104, 2, 78)
+  c.fillRect(10, 98, 236, 2)
+
+  // --- map: the route runs up the screen, the rider's arrow stays put ---
+  const top = 196
+  const height = 204
+  const scroll = km * 420
+  c.save()
+  c.beginPath()
+  c.rect(0, top, 256, height)
+  c.clip()
+  c.fillStyle = '#e4ecd4'
+  c.fillRect(0, top, 256, height)
+  const me = top + height * 0.68
+  /** Where the route is, in screen x, `ahead` pixels up the road from the rider. */
+  const route = (ahead: number) => 128 + Math.sin((scroll + ahead) / 70) * 46 + Math.sin((scroll + ahead) / 23) * 12
+  const centre = route(0)
+  // Woods, lakes and side roads, laid out on a grid that slides past.
+  for (let k = Math.floor((scroll - 120) / 90); k <= Math.floor((scroll + 260) / 90); k++) {
+    const y = me - (k * 90 - scroll)
+    const a = hash2(k, 7)
+    const b = hash2(k, 31)
+    c.fillStyle = a > 0.3 ? '#a9c9f2' : '#b9dca6'
+    c.beginPath()
+    c.ellipse(128 + b * 110 - centre + 128, y, 30 + Math.abs(a) * 26, 20 + Math.abs(b) * 16, a, 0, Math.PI * 2)
+    c.fill()
+    if (a < -0.2) {
+      c.strokeStyle = '#ffffff'
+      c.lineWidth = 5
+      c.beginPath()
+      c.moveTo(0, y + b * 30)
+      c.lineTo(256, y - b * 40)
+      c.stroke()
+    }
+  }
+  c.lineJoin = 'round'
+  for (const [width, color] of [[13, '#ffffff'], [7, '#e0559a']] as const) {
+    c.strokeStyle = color
+    c.lineWidth = width
+    c.beginPath()
+    for (let ahead = -80; ahead <= 160; ahead += 8) c.lineTo(route(ahead) - centre + 128, me - ahead)
+    c.stroke()
+  }
+  c.fillStyle = '#12162a'
+  c.strokeStyle = '#ffffff'
+  c.lineWidth = 3
+  c.beginPath()
+  c.moveTo(128, me - 15)
+  c.lineTo(140, me + 11)
+  c.lineTo(128, me + 5)
+  c.lineTo(116, me + 11)
+  c.closePath()
+  c.fill()
+  c.stroke()
+  c.restore()
+}
 
 interface Model {
   group: THREE.Group
@@ -373,8 +508,7 @@ export class Cockpit {
   private foods = new Map<string, THREE.Mesh>()
   private queue: string[] = []
   private eating: { id: string; t: number; bitten: boolean } | null = null
-  private screen: HTMLCanvasElement
-  private screenTexture: THREE.CanvasTexture
+  private screens: Record<BikeId, Screen>
   private lastReadout = ''
   private beam: THREE.SpotLight
   private lens: THREE.MeshLambertMaterial
@@ -397,22 +531,13 @@ export class Cockpit {
     for (const m of Object.values(this.models)) bike.add(m.group)
 
     // --- cycling computer ---
-    const computer = this.computer
-    computer.add(part(GEO.box, DARK, [0, 0, 0], [0.092, 0.018, 0.135]))
-    this.screen = document.createElement('canvas')
-    this.screen.width = 192
-    this.screen.height = 288
-    this.screenTexture = new THREE.CanvasTexture(this.screen)
-    this.screenTexture.colorSpace = THREE.SRGBColorSpace
-    this.screenTexture.anisotropy = 8
-    const display = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.08, 0.12),
-      new THREE.MeshBasicMaterial({ map: this.screenTexture, fog: false }),
-    )
-    display.rotation.x = -Math.PI / 2
-    display.position.y = 0.0095
-    computer.add(display)
-    bike.add(computer)
+    this.screens = {
+      hybrid: buildScreen([0.07, 0.05], [0.06, 0.0384], [200, 128], '#3b3560'),
+      randonneur: buildScreen([0.092, 0.135], [0.08, 0.12], [192, 288], DARK),
+      carbon: buildScreen([0.104, 0.16], [0.094, 0.147], [256, 400], '#1c1a2a'),
+    }
+    for (const screen of Object.values(this.screens)) this.computer.add(screen.group)
+    bike.add(this.computer)
 
     // --- bike light ---
     bike.add(part(GEO.cyl8, '#f3eefa', [-0.145, 0.05, -0.035], [0.042, 0.095, 0.042], [Math.PI / 2, 0, 0]))
@@ -493,7 +618,7 @@ export class Cockpit {
     })
     this.bikeId = 'hybrid'
     this.setBike('randonneur')
-    this.setReadout(0, '0.00', '')
+    this.setReadout(0, '0.00', 0)
   }
 
   /** Swaps the handlebar, frame and bag for the given bike and moves the hands to its grips. */
@@ -504,10 +629,13 @@ export class Cockpit {
     for (const m of Object.values(this.models)) m.group.visible = m === this.model
     this.computer.position.set(...this.model.computer)
     this.computer.rotation.x = this.model.tilt
+    for (const [bike, screen] of Object.entries(this.screens)) screen.group.visible = bike === id
     // Bare hands on the hybrid, gloves on the road bikes, and a sports watch for the carbon bike.
     for (const g of this.gloves) g.visible = id !== 'hybrid'
     for (const h of this.bareHands) h.visible = id === 'hybrid'
     this.watch.visible = id === 'carbon'
+    // A black jersey goes with the carbon bike.
+    for (const { arm } of this.hands) arm.material = flat(id === 'carbon' ? '#2b2838' : SLEEVE)
     const rest = this.model.rest
     this.hands.forEach(({ hand }, i) => {
       // The right hand finds its own way back if it is busy eating.
@@ -524,28 +652,23 @@ export class Cockpit {
     if (this.queue.length < 2) this.queue.push(foodId)
   }
 
-  setReadout(speed: number, distance: string, label: string) {
-    const key = `${speed.toFixed(1)}|${distance}|${label}`
+  /** Updates the cycling computer. Each bike's computer shows what it can: `distance` as text, `km` for the map. */
+  setReadout(speed: number, distance: string, km: number) {
+    // Power and cadence are for show: worked out from the speed, with a little life in them.
+    const flicker = Math.floor(this.phase * 0.35)
+    const v = speed / 3.6
+    const watts = Math.max(0, Math.round(0.18 * v ** 3 + 3.3 * v + hash2(flicker, 3) * 6))
+    const cadence = Math.round(Math.min(96, 52 + speed * 1.1) + hash2(flicker, 11) * 2)
+    const pro = this.bikeId === 'carbon'
+    const key = `${this.bikeId}|${speed.toFixed(1)}|${this.bikeId === 'hybrid' ? '' : distance}|${pro ? `${watts}|${cadence}|${km.toFixed(3)}` : ''}`
     if (key === this.lastReadout) return
     this.lastReadout = key
-    const c = this.screen.getContext('2d')!
-    c.fillStyle = '#eef6dc'
-    c.fillRect(0, 0, 192, 288)
-    c.fillStyle = '#3b3560'
-    c.textAlign = 'center'
-    c.font = '700 20px system-ui, sans-serif'
-    c.fillText('KM/H', 96, 30)
-    c.font = '800 84px system-ui, sans-serif'
-    c.fillText(speed.toFixed(1), 96, 108)
-    c.fillRect(14, 128, 164, 4)
-    c.font = '700 20px system-ui, sans-serif'
-    c.fillText('DISTANCE KM', 96, 162)
-    c.font = `800 ${distance.length > 6 ? 40 : 50}px system-ui, sans-serif`
-    c.fillText(distance, 96, 212)
-    c.fillRect(14, 232, 164, 4)
-    c.font = '700 26px system-ui, sans-serif'
-    c.fillText(label.toUpperCase(), 96, 270)
-    this.screenTexture.needsUpdate = true
+    const screen = this.screens[this.bikeId]
+    const c = screen.canvas.getContext('2d')!
+    if (this.bikeId === 'hybrid') drawBasic(c, speed)
+    else if (pro) drawPro(c, speed, distance, km, watts, cadence)
+    else drawColour(c, speed, distance)
+    screen.texture.needsUpdate = true
   }
 
   private poseArms() {

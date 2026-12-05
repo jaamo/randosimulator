@@ -180,6 +180,7 @@ export class Hud {
     const panel = $('energy-panel')
     panel.classList.toggle('low', energy > 0 && energy < 25)
     panel.classList.toggle('bonked', g.bonked)
+    $('bonk').classList.toggle('on', g.bonked)
     setText($('energy-hint'), g.bonked ? 'Out of energy! Eat to get back up to speed' : '')
     const boost = $('boost')
     boost.hidden = !g.boosted

@@ -187,10 +187,15 @@ export const ENVIRONMENTS: Environment[] = [
   { id: 'meadow', name: 'Grass field', unlockKm: 50 },
   { id: 'suburb', name: 'Suburb', unlockKm: 120 },
   { id: 'city', name: 'City', unlockKm: 300 },
+  { id: 'industrial', name: 'Industrial area', unlockKm: 500 },
   { id: 'bridge', name: 'Bridge', unlockKm: 700 },
+  { id: 'swamp', name: 'Swamp', unlockKm: 1000 },
   { id: 'desert', name: 'Desert', unlockKm: 1500 },
   { id: 'snow', name: 'Snowy forest', unlockKm: 3000 },
   { id: 'ridge', name: 'Mountain ridge', unlockKm: 6000 },
+  { id: 'wasteland', name: 'Wasteland', unlockKm: 9000 },
+  { id: 'moon', name: 'The Moon', unlockKm: 14000 },
+  { id: 'airport', name: 'Airport', unlockKm: 20000 },
 ]
 
 /** How many environments a ride of this total distance has opened up. */

@@ -1,25 +1,28 @@
 import * as THREE from 'three'
 import { GEO, part } from './lowpoly'
-import { ROAD_HALF, ROAD_X, type Biome } from './road'
+import { PERKS, type Perk } from './perks'
+import { ROAD_HALF, ROAD_X, RUNWAY, type Biome } from './road'
 
 /** Something that shares the road for a while: an animal or a car. */
-interface Actor {
+export interface Actor {
   group: THREE.Group
   /** Returns false when the actor is done and can be removed. */
   update(dt: number, scroll: number, riderSpeed: number): boolean
   kind: string
+  /** Counts as traffic for the engine sound. */
+  loud?: boolean
   /** Frees anything the actor created for itself, such as a texture. */
   dispose?: () => void
 }
 
-interface Legged {
+export interface Legged {
   group: THREE.Group
   legs: THREE.Group[]
   head: THREE.Group
   tail?: THREE.Object3D
 }
 
-function leg(color: string, x: number, y: number, z: number, w: number, h: number): THREE.Group {
+export function leg(color: string, x: number, y: number, z: number, w: number, h: number): THREE.Group {
   const g = new THREE.Group()
   g.position.set(x, y, z)
   g.add(part(GEO.box, color, [0, -h / 2, 0], [w, h, w]))
@@ -27,7 +30,7 @@ function leg(color: string, x: number, y: number, z: number, w: number, h: numbe
 }
 
 /** All animals are built facing -z (the way the rider travels) and turned by their actor. */
-function fox(): Legged {
+export function fox(): Legged {
   const group = new THREE.Group()
   const C = '#f59c5e'
   group.add(part(GEO.box, C, [0, 0.42, 0], [0.24, 0.24, 0.72]))
@@ -104,7 +107,7 @@ function moose(): Legged {
   return { group, legs, head }
 }
 
-function bird(color: string): { group: THREE.Group; wings: THREE.Group[] } {
+export function bird(color: string): { group: THREE.Group; wings: THREE.Group[] } {
   const group = new THREE.Group()
   group.add(part(GEO.octa, color, [0, 0, 0], [0.22, 0.18, 0.7]))
   const wings = [-1, 1].map((s) => {
@@ -118,11 +121,11 @@ function bird(color: string): { group: THREE.Group; wings: THREE.Group[] } {
 }
 
 /** Where an overtaking car drives while passing, and the centre of the rider's lane it returns to. */
-const PASS_X = ROAD_X - 0.9
-const LANE_X = ROAD_X + ROAD_HALF / 2
+export const PASS_X = ROAD_X - 0.9
+export const LANE_X = ROAD_X + ROAD_HALF / 2
 
 /** A spectator, facing -z, with arms that can be waved. */
-function person(): { group: THREE.Group; arms: THREE.Group[] } {
+export function person(): { group: THREE.Group; arms: THREE.Group[] } {
   const group = new THREE.Group()
   const pick = <T>(items: T[]) => items[Math.floor(Math.random() * items.length)]
   const jacket = pick(['#f0627e', '#ffd97a', '#6f86e8', '#7fd6c2', '#f5a487', '#b59ae6'])
@@ -275,7 +278,7 @@ function cat(): { group: THREE.Group; head: THREE.Group; tail: THREE.Group } {
   return { group, head, tail }
 }
 
-function airplane(): THREE.Group {
+function airplane(landing = false): THREE.Group {
   const group = new THREE.Group()
   const body = '#f7f3fb'
   group.add(part(GEO.cyl8, body, [0, 0, 0], [1.5, 13, 1.5], [Math.PI / 2, 0, 0]))
@@ -285,6 +288,18 @@ function airplane(): THREE.Group {
   group.add(part(GEO.box, '#dcd9ee', [0, 0.3, 7.4], [5.5, 0.18, 1.5]))
   group.add(part(GEO.box, '#f0627e', [0, 1.5, 7.5], [0.2, 2.6, 1.8], [-0.3, 0, 0]))
   for (const s of [-1, 1]) group.add(part(GEO.cyl8, '#8f9fe0', [s * 3.6, -0.75, -0.2], [0.75, 1.9, 0.75], [Math.PI / 2, 0, 0]))
+  if (landing) {
+    // Wheels down, flaps out.
+    for (const s of [-1, 1]) {
+      group.add(part(GEO.box, '#6b6484', [s * 1.6, -1.1, 0.8], [0.14, 1.3, 0.14]))
+      group.add(part(GEO.cyl8, '#3b3560', [s * 1.6, -1.65, 0.8], [0.6, 0.5, 0.6], [0, 0, Math.PI / 2]))
+      group.add(part(GEO.box, '#dcd9ee', [s * 4.6, -0.42, 1.75], [5.4, 0.12, 0.9], [0.5, 0, 0]))
+      group.add(part(GEO.box, '#fff6cf', [s * 1.0, -0.5, -5.2], [0.2, 0.2, 0.2], [0, 0, 0], '#fff0b0'))
+    }
+    group.add(part(GEO.box, '#6b6484', [0, -1.1, -5.6], [0.12, 1.3, 0.12]))
+    group.add(part(GEO.cyl8, '#3b3560', [0, -1.65, -5.6], [0.5, 0.36, 0.5], [0, 0, Math.PI / 2]))
+    return group
+  }
   // Contrails.
   const trail = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.55 })
   for (const s of [-1, 1]) {
@@ -351,7 +366,7 @@ function car(headlight: THREE.MeshLambertMaterial): THREE.Group {
 }
 
 /** Swings four legs in a trot. `gait` is the phase, `swing` the amplitude in radians. */
-function trot(a: Legged, gait: number, swing: number) {
+export function trot(a: Legged, gait: number, swing: number) {
   a.legs[0].rotation.x = Math.sin(gait) * swing
   a.legs[3].rotation.x = Math.sin(gait) * swing
   a.legs[1].rotation.x = -Math.sin(gait) * swing
@@ -370,13 +385,26 @@ export class Wildlife {
   private nextCar = 14 + Math.random() * 15
   private nextCheer = 70 + Math.random() * 90
   private nextPerk = 150 + Math.random() * 240
+  /** Which side of the road the airport's runway is on, and whether there is runway ahead to land on. */
+  runwaySide = 1
+  runwayClear = false
+  /** 0..1: how hard a low-flying plane is shaking the air around the rider. */
+  rumble = 0
+  /** Fired when a plane comes in to land over the rider's head. */
+  onJet?: () => void
+  private nextLanding = 0
+  private inAirport = false
+  /** Biome at `z` metres along the road; set by the world. Lets a sight check there is room for it. */
+  biomeAt: (z: number) => Biome = () => 'forest'
+  /** Plays a named sound effect, optionally with a volume 0..1. */
+  onSound?: (name: string, volume?: number) => void
   /** Fired each time a chasing dog barks. */
   onBark?: () => void
   /** The rider's first name, shouted by the spectators. Empty for a guest. */
   playerName = ''
   private headlight = new THREE.MeshLambertMaterial({ color: '#fff6cf', emissive: '#fff0b0', emissiveIntensity: 0.3 })
 
-  private add(actor: Actor) {
+  add(actor: Actor) {
     actor.group.traverse((o) => {
       if ((o as THREE.Mesh).isMesh) o.castShadow = true
     })
@@ -602,6 +630,53 @@ export class Wildlife {
     })
   }
 
+  /**
+   * The airport's showpiece: an airliner comes in from behind, right over the rider's head,
+   * and touches down on the runway ahead.
+   */
+  private spawnLanding() {
+    const g = airplane(true)
+    const S = this.runwaySide
+    const SCALE = 2.6
+    const GEAR = 1.9 * SCALE
+    g.scale.setScalar(SCALE)
+    const FROM = { x: S * 5, y: 21, z: 120 }
+    const TOUCH_Z = -205
+    const SPEED = 54
+    const time = (FROM.z - TOUCH_Z) / SPEED
+    g.position.set(FROM.x, FROM.y, FROM.z)
+    g.rotation.order = 'YXZ'
+    g.rotation.y = -Math.atan2(S * RUNWAY - FROM.x, FROM.z - TOUCH_Z)
+    let t = 0
+    let roll = SPEED
+    this.onJet?.()
+    this.add({
+      kind: 'landing',
+      group: g,
+      update: (dt, scroll) => {
+        t += dt
+        if (t < time) {
+          const f = t / time
+          g.position.set(FROM.x + (S * RUNWAY - FROM.x) * f, FROM.y + (GEAR - FROM.y) * f, FROM.z + (TOUCH_Z - FROM.z) * f)
+          // Nose up for the flare, wings rocking a little in the gusts.
+          g.rotation.x = 0.07 + Math.max(0, f - 0.8) * 0.35
+          g.rotation.z = Math.sin(t * 2.1) * 0.04
+        } else {
+          // Rolling out along the runway, which is sliding past with the rest of the world.
+          roll = Math.max(9, roll - 9 * dt)
+          g.position.z += scroll - roll * dt
+          g.position.x = S * RUNWAY
+          g.position.y = GEAR
+          g.rotation.y *= 1 - Math.min(1, dt * 2)
+          g.rotation.x *= 1 - Math.min(1, dt * 1.5)
+          g.rotation.z = 0
+        }
+        this.rumble = Math.max(this.rumble, 1 - Math.hypot(g.position.x, g.position.y, g.position.z) / 110)
+        return g.position.z < 60 && g.position.z > -700 && t < 80
+      },
+    })
+  }
+
   private spawnPlane() {
     const g = airplane()
     const dir = Math.random() < 0.5 ? 1 : -1
@@ -708,6 +783,20 @@ export class Wildlife {
   update(dt: number, scroll: number, riderSpeed: number, biome: Biome, night: number) {
     this.headlight.emissiveIntensity = 0.3 + night * 3
 
+    const real = dt
+    this.rumble = 0
+    if (biome === 'airport') {
+      if (!this.inAirport) this.nextLanding = 4 + Math.random() * 5
+      this.nextLanding -= dt
+      if (this.nextLanding <= 0 && this.runwayClear) {
+        this.nextLanding = 35 + Math.random() * 30
+        this.spawnLanding()
+      }
+    }
+    this.inAirport = biome === 'airport'
+    // Nothing lives, drives or flies on the Moon: every timer waits until the road is back on Earth.
+    if (biome === 'moon') dt = 0
+
     const wild = biome === 'forest' || biome === 'lake' || biome === 'field' || biome === 'meadow' || biome === 'snow'
     const roadside = biome !== 'bridge' && biome !== 'ridge'
     this.nextAnimal -= dt
@@ -726,16 +815,26 @@ export class Wildlife {
       this.nextCheer = biome === 'bridge' ? 20 : 180 + Math.random() * 180
       if (biome !== 'bridge') this.spawnCheer()
     }
-    // Other chance encounters: a plane overhead, a dog, a cat, fellow riders camping.
-    this.nextPerk -= dt
+    // Other chance encounters, from a plane overhead to a dragon. Each belongs to certain places.
+    // (The Moon has a few of its own, so this timer runs there too.)
+    const moon = biome === 'moon'
+    this.nextPerk -= real
     if (this.nextPerk <= 0) {
-      this.nextPerk = 300 + Math.random() * 300
-      const roll = Math.random()
-      if (roll < 0.25 || !roadside) this.spawnPlane()
-      else if (roll < 0.55) this.spawnDog(riderSpeed)
-      else if (roll < 0.75) this.spawnCat()
-      else if (biome === 'city') this.spawnDog(riderSpeed)
-      else this.spawnCamp()
+      this.nextPerk = 150 + Math.random() * 240
+      const options: [number, () => void][] = [
+        ...(moon ? [] : ([[3, () => this.spawnPlane()]] as [number, () => void][])),
+        ...(roadside && biome !== 'moon' ? ([[4, () => this.spawnDog(riderSpeed)], [2.5, () => this.spawnCat()]] as [number, () => void][]) : []),
+        ...(roadside && !moon && biome !== 'city' && biome !== 'industrial' && biome !== 'airport' ? ([[3, () => this.spawnCamp()]] as [number, () => void][]) : []),
+        ...PERKS.filter((p) => (p.biomes ? p.biomes.includes(biome) : !moon)).map((p): [number, () => void] => [p.weight, () => this.perk(p, riderSpeed, biome, night)]),
+      ]
+      let roll = Math.random() * options.reduce((sum, o) => sum + o[0], 0)
+      for (const [weight, go] of options) {
+        roll -= weight
+        if (roll <= 0) {
+          go()
+          break
+        }
+      }
     }
     this.nextCar -= dt
     if (this.nextCar <= 0) {
@@ -745,15 +844,27 @@ export class Wildlife {
 
     let nearest = Infinity
     this.actors = this.actors.filter((a) => {
-      const alive = a.update(dt, scroll, riderSpeed)
+      const alive = a.update(real, scroll, riderSpeed)
       if (!alive) {
         this.group.remove(a.group)
         a.dispose?.()
       }
-      else if (a.kind === 'car') nearest = Math.min(nearest, Math.abs(a.group.position.z))
+      else if (a.kind === 'car' || a.loud) nearest = Math.min(nearest, Math.abs(a.group.position.z))
       return alive
     })
     this.carNearness = Math.max(0, 1 - nearest / 70)
+  }
+
+  /** Brings one of the rarer sights into the world, if the road ahead suits it. */
+  private perk(p: Perk, riderSpeed: number, biome: Biome, night: number, force = false) {
+    const z = p.z ?? -230
+    // The place it belongs to has to last long enough for it to be passed there.
+    if (!force && p.biomes && !(p.biomes.includes(this.biomeAt(z)) && p.biomes.includes(this.biomeAt(z + 70)))) {
+      this.nextPerk = 20
+      return
+    }
+    const made = p.make({ speed: riderSpeed, biome, side: this.runwaySide, night, z, sound: (name, volume) => this.onSound?.(name, volume), shake: (v) => (this.rumble = Math.max(this.rumble, v)) })
+    for (const actor of Array.isArray(made) ? made : [made]) this.add(actor)
   }
 
   /** For testing and screenshots: make something appear now. */
@@ -767,6 +878,11 @@ export class Wildlife {
     else if (kind === 'dog') this.spawnDog(riderSpeed)
     else if (kind === 'cat') this.spawnCat()
     else if (kind === 'plane') this.spawnPlane()
+    else if (kind === 'landing') this.spawnLanding()
     else if (kind === 'camp') this.spawnCamp()
+    else {
+      const p = PERKS.find((x) => x.id === kind)
+      if (p) this.perk(p, riderSpeed, biome, 0, true)
+    }
   }
 }
