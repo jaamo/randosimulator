@@ -84,6 +84,15 @@ export function db(): Promise<Client> {
       await client.execute('ALTER TABLE users ADD COLUMN tz INTEGER NOT NULL DEFAULT 0')
     }
     await client.execute('CREATE INDEX IF NOT EXISTS users_best ON users (best_distance DESC)')
+    // Usage statistics: one row per visit to the game. Nothing about the browser or the network is kept.
+    await client.execute(`
+      CREATE TABLE IF NOT EXISTS play_sessions (
+        id TEXT PRIMARY KEY,
+        user_id TEXT,
+        started_at INTEGER NOT NULL,
+        ended_at INTEGER NOT NULL
+      )`)
+    await client.execute('CREATE INDEX IF NOT EXISTS play_sessions_started ON play_sessions (started_at)')
     return client
   })()
   ready.catch(() => (ready = undefined))
@@ -93,6 +102,20 @@ export function db(): Promise<Client> {
 export async function getUser(id: string): Promise<UserRow | undefined> {
   const res = await (await db()).execute({ sql: 'SELECT * FROM users WHERE id = ?', args: [id] })
   return res.rows[0] as unknown as UserRow | undefined
+}
+
+/**
+ * Notes that the visit `id` is going on at `now`: the first note sets when it started, every one
+ * moves its end. `userId` is null for a guest; a visit that signs in part way keeps the account.
+ */
+export async function recordSession(id: string, userId: string | null, now: number) {
+  await (await db()).execute({
+    sql: `INSERT INTO play_sessions (id, user_id, started_at, ended_at) VALUES (?, ?, ?, ?)
+          ON CONFLICT (id) DO UPDATE SET
+            ended_at = MAX(ended_at, excluded.ended_at),
+            user_id = COALESCE(excluded.user_id, user_id)`,
+    args: [id, userId, now, now],
+  })
 }
 
 export async function saveRide(id: string, ride: RideState, drink: DrinkState, now: number) {

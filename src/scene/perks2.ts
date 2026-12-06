@@ -637,16 +637,24 @@ export const MORE_PERKS: Perk[] = [
       g.add(a, l)
       return [a, l]
     })
-    g.position.set(off(side, 13), 0, ctx.z)
-    g.rotation.y = (side * Math.PI) / 2
+    // Stands right at the roadside watching the rider come, then bolts for the trees.
+    g.position.set(off(side, 3.2), 0, ctx.z)
+    const WATCH = side * (Math.PI - 0.6)
+    const FLEE = side * (Math.PI * 1.5)
+    g.rotation.y = WATCH
+    let run = 0
     return scenery('bigfoot', g, (dt, t) => {
-      // Strolls off between the trees, glancing back once; gone before anyone gets a good look.
-      g.position.x += side * 1.3 * dt
+      if (g.position.z > -16) run = Math.min(1, run + dt * 2.5)
+      g.rotation.y = WATCH + (FLEE - WATCH) * run
+      g.position.x += side * 7.5 * run * dt
+      // Arms hang and sway while it watches; everything pumps once it runs.
+      const pace = 3 + run * 8
+      const swing = 0.12 + run * 0.9
       limbs.forEach(([a, l], i) => {
-        a.rotation.x = Math.sin(t * 3 + i * Math.PI) * 0.6
-        l.rotation.x = -Math.sin(t * 3 + i * Math.PI) * 0.5
+        a.rotation.x = Math.sin(t * pace + i * Math.PI) * swing
+        l.rotation.x = -Math.sin(t * pace + i * Math.PI) * swing * run
       })
-      g.visible = g.position.z < -55
+      g.position.y = Math.abs(Math.sin(t * pace)) * 0.12 * run
     })
   }),
   P('troll', 'Troll under the bridge', ['bridge'], 1.5, (ctx) => {

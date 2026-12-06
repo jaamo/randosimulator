@@ -1,3 +1,4 @@
+import { trackSession } from './session'
 import { currentSpeed, DRINK, ENVIRONMENTS, FOODS, formatDistance } from '../shared/game'
 import { Sound } from './audio'
 import { Game } from './game'
@@ -130,6 +131,7 @@ game.onDrinkMissed = () => hud.toast('The energy drink is gone', 'There will be 
 game.onBonk = () => sound.bonk()
 
 window.addEventListener('pointerdown', () => sound.unlock(), { once: true })
+trackSession()
 window.addEventListener('pagehide', () => game.flush())
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) game.flush()

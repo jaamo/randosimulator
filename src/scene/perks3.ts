@@ -18,6 +18,10 @@ const toRoad = (side: number) => side * HALF
 const yawToRider = (x: number, z: number) => Math.atan2(x, z)
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
 
+const TANDEM_WHEEL = new THREE.TorusGeometry(0.33, 0.025, 5, 16)
+/** Thigh and shin length of a seated rider. */
+const LEG = 0.43
+
 /** An unlit mesh that the haze does not swallow, for things far off in the sky. */
 function far(geo: THREE.BufferGeometry, color: string, pos: V3, scale: V3, rot: V3 = [0, 0, 0]): THREE.Mesh {
   const m = new THREE.Mesh(geo, shine(color))
@@ -63,7 +67,7 @@ function table(w: number, color = '#b98a7a'): THREE.Group {
   return g
 }
 
-function vintageCar(color: string): { group: THREE.Group; arm: THREE.Mesh } {
+function vintageCar(color: string): { group: THREE.Group; arm: THREE.Group } {
   const g = new THREE.Group()
   g.add(part(GEO.box, color, [0, 0.72, 0.5], [1.6, 0.6, 2.6]), part(GEO.box, color, [0, 0.8, -1.5], [1.1, 0.5, 1.6]), part(GEO.box, '#3b3560', [0, 0.5, 0], [1.9, 0.12, 4.4]))
   g.add(part(GEO.box, '#dfe8ff', [0, 1.3, -0.6], [1.5, 0.6, 0.06], [0.25, 0, 0]), part(GEO.box, '#b98a7a', [0, 1.0, 0.7], [1.4, 0.3, 1.6]), part(GEO.cyl8, '#dcd9ee', [0, 0.8, -2.35], [0.7, 0.2, 0.7], [HALF, 0, 0]))
@@ -71,9 +75,30 @@ function vintageCar(color: string): { group: THREE.Group; arm: THREE.Mesh } {
     for (const z of [-1.6, 1.5]) g.add(wheel(s * 0.95, 0.45, z, 0.9, 0.16), wheel(s * 1.0, 0.45, z, 0.5, 0.18, '#fdf4e6'))
     g.add(part(GEO.ico, '#fff6cf', [s * 0.75, 0.95, -2.2], [0.3, 0.3, 0.3], [0, 0, 0], '#fff0b0'))
   }
-  g.add(part(GEO.ico1, '#ffd2b8', [-0.4, 1.55, 0.3], [0.32, 0.34, 0.32]), part(GEO.cyl8, '#8a5a4a', [-0.4, 1.72, 0.3], [0.4, 0.1, 0.4]), part(GEO.box, '#f0627e', [-0.4, 1.38, 0.34], [0.4, 0.08, 0.3]))
-  const arm = part(GEO.box, '#ffd2b8', [-1.0, 1.6, 0.3], [0.1, 0.6, 0.1])
-  g.add(arm)
+  // Driver and passenger sit up out of the open cockpit: jacket, scarf, head, leather cap and goggles.
+  const arm = new THREE.Group()
+  for (const x of [-0.4, 0.4]) {
+    const skin = pick(['#ffd2b8', '#f2c0a0', '#c98a6a'])
+    const jacket = x < 0 ? '#6b4a3a' : pick(['#4a4468', '#3f7a6a', '#b9715a'])
+    g.add(
+      part(GEO.box, jacket, [x, 1.38, 0.34], [0.46, 0.5, 0.28]),
+      part(GEO.box, x < 0 ? '#f0627e' : '#fdf4e6', [x, 1.62, 0.33], [0.36, 0.08, 0.3]),
+      part(GEO.ico1, skin, [x, 1.82, 0.3], [0.32, 0.34, 0.32]),
+      part(GEO.ico1, '#8a5a4a', [x, 1.9, 0.34], [0.36, 0.24, 0.36]),
+      part(GEO.box, '#2b2838', [x, 1.84, 0.15], [0.3, 0.08, 0.05]),
+    )
+    // Arms: the driver's inner hand on the wheel, the passenger's in their lap.
+    const inner = x < 0 ? 1 : -1
+    g.add(part(GEO.box, jacket, [x + inner * 0.27, 1.4, 0.12], [0.11, 0.11, 0.5], [x < 0 ? 0.25 : -0.5, 0, 0]))
+    if (x > 0) g.add(part(GEO.box, jacket, [x + 0.27, 1.4, 0.12], [0.11, 0.11, 0.5], [-0.5, 0, 0]))
+    else {
+      // The driver's outer arm waves, hinged at the shoulder.
+      arm.position.set(x - 0.27, 1.56, 0.3)
+      arm.add(part(GEO.box, jacket, [0, 0.2, 0], [0.11, 0.4, 0.11]), part(GEO.box, skin, [0, 0.46, 0], [0.11, 0.14, 0.11]))
+      g.add(arm)
+    }
+  }
+  g.add(part(GEO.cyl8, '#3b3560', [-0.4, 1.38, -0.2], [0.42, 0.04, 0.42], [HALF - 0.4, 0, 0]))
   return { group: g, arm }
 }
 
@@ -421,25 +446,102 @@ export const THIRD_PERKS: Perk[] = [
   }),
   P('tandem', 'Arguing tandem riders', ['forest', 'lake', 'field', 'meadow', 'suburb', 'desert', 'snow'], 2.5, () => {
     const g = new THREE.Group()
-    const bike = tourBike('#f0627e')
-    bike.rotation.z = 0
-    bike.scale.z = 1.7
-    g.add(bike)
-    for (const z of [-0.45, 0.5]) {
-      g.add(part(GEO.box, z < 0 ? '#ffd97a' : '#7fd6c2', [0, 1.2, z], [0.4, 0.3, 0.7], [-0.5, 0, 0]), part(GEO.ico1, '#fdf4e6', [0, 1.5, z - 0.38], [0.28, 0.26, 0.32]))
-      for (const s of [-1, 1]) g.add(part(GEO.box, '#3b3560', [s * 0.1, 0.75, z + 0.18], [0.12, 0.6, 0.14], [0.3, 0, 0]))
+    const FRAME = '#f0627e'
+    // A proper tandem: one long frame, two saddles, two sets of bars and cranks. Front is -z.
+    const SEATS = [-0.3, 0.72]
+    for (const z of [-1.12, 1.3]) {
+      const w = new THREE.Mesh(TANDEM_WHEEL, part(GEO.box, '#4a4468', [0, 0, 0], [1, 1, 1]).material)
+      w.position.set(0, 0.35, z)
+      w.rotation.y = HALF
+      g.add(w)
     }
+    g.add(
+      part(GEO.box, FRAME, [0, 0.34, 0.2], [0.05, 0.05, 2.2]),
+      part(GEO.box, FRAME, [0, 0.74, 0.02], [0.05, 0.05, 1.75]),
+      part(GEO.box, FRAME, [0, 0.62, -0.98], [0.05, 0.62, 0.05], [0.28, 0, 0]),
+      part(GEO.box, FRAME, [0, 0.55, 1.02], [0.04, 0.04, 0.72], [0.62, 0, 0]),
+    )
+    const legs: { thigh: THREE.Group; shin: THREE.Group; hip: [number, number]; bb: [number, number]; phase: number }[] = []
+    const heads: THREE.Group[] = []
+    const freeArm: THREE.Group[] = []
+    SEATS.forEach((zs, i) => {
+      const jersey = i ? '#7fd6c2' : '#ffd97a'
+      const skin = pick(['#ffd2b8', '#f2c0a0', '#c98a6a', '#8a5a4a'])
+      const bbZ = zs - 0.22
+      // Seat tube, saddle, stem and handlebar for this rider.
+      g.add(
+        part(GEO.box, FRAME, [0, 0.6, zs - 0.1], [0.05, 0.62, 0.05], [-0.34, 0, 0]),
+        part(GEO.box, '#3b3560', [0, 0.93, zs + 0.02], [0.14, 0.05, 0.3]),
+        part(GEO.box, '#4a4468', [0, 0.88, zs - 0.72], [0.04, 0.3, 0.04]),
+        part(GEO.box, '#4a4468', [0, 1.02, zs - 0.74], [0.46, 0.04, 0.04]),
+        part(GEO.cyl8, '#cfc9dc', [0, 0.34, bbZ], [0.2, 0.03, 0.2], [0, 0, HALF]),
+      )
+      // Body: shorts, a jersey leaning to the bars, neck, head with a face and a helmet.
+      g.add(
+        part(GEO.box, '#3b3560', [0, 1.0, zs], [0.32, 0.2, 0.3]),
+        part(GEO.box, jersey, [0, 1.25, zs - 0.17], [0.4, 0.6, 0.24], [-0.6, 0, 0]),
+        part(GEO.box, skin, [0, 1.52, zs - 0.38], [0.11, 0.12, 0.11]),
+      )
+      const head = new THREE.Group()
+      head.position.set(0, 1.68, zs - 0.42)
+      head.add(
+        part(GEO.ico1, skin, [0, 0, 0], [0.27, 0.3, 0.28]),
+        part(GEO.ico1, i ? '#f0627e' : '#fdf4e6', [0, 0.09, 0.03], [0.32, 0.2, 0.36]),
+        part(GEO.box, '#2b2838', [0, 0.01, -0.125], [0.24, 0.06, 0.04]),
+        part(GEO.box, '#8a4a4a', [0, -0.085, -0.115], [0.09, 0.025, 0.03]),
+      )
+      g.add(head)
+      heads.push(head)
+      for (const s of [-1, 1]) {
+        // Arms: a jersey sleeve, bare forearm and a glove on the bar. Each hangs from the shoulder.
+        const arm = new THREE.Group()
+        arm.position.set(s * 0.22, 1.43, zs - 0.33)
+        arm.rotation.x = 0.74
+        arm.add(part(GEO.box, jersey, [0, -0.11, 0], [0.11, 0.22, 0.11]), part(GEO.box, skin, [0, -0.38, 0], [0.085, 0.34, 0.085]), part(GEO.box, '#3b3560', [0, -0.58, 0], [0.1, 0.1, 0.1]))
+        g.add(arm)
+        if (s > 0) freeArm.push(arm)
+        // Legs: thigh and shin hinged at hip and knee, the shoe on the pedal.
+        const thigh = new THREE.Group()
+        thigh.position.set(s * 0.12, 0.98, zs - 0.04)
+        thigh.add(part(GEO.box, '#3b3560', [0, -0.1, 0], [0.14, 0.2, 0.15]), part(GEO.box, skin, [0, -0.31, 0], [0.11, 0.24, 0.12]))
+        const shin = new THREE.Group()
+        shin.position.y = -LEG
+        shin.add(part(GEO.box, skin, [0, -0.2, 0], [0.09, 0.4, 0.1]), part(GEO.box, '#fdf4e6', [0, -0.42, -0.05], [0.1, 0.07, 0.24]))
+        thigh.add(shin)
+        g.add(thigh)
+        legs.push({ thigh, shin, hip: [0.98, zs - 0.04], bb: [0.34, bbZ], phase: s > 0 ? 0 : Math.PI })
+      }
+    })
+    const pedal = (t: number) => {
+      for (const l of legs) {
+        const a = t * 5 + l.phase
+        const dy = l.bb[0] + Math.sin(a) * 0.16 + 0.05 - l.hip[0]
+        const dz = l.bb[1] + Math.cos(a) * 0.16 - l.hip[1]
+        const d = Math.min(LEG * 2 - 0.01, Math.hypot(dy, dz))
+        const to = Math.atan2(-dz, -dy)
+        const bend = Math.acos(d / (LEG * 2))
+        l.thigh.rotation.x = to + bend
+        l.shin.rotation.x = -2 * bend
+      }
+    }
+    pedal(0)
     const [q, a] = pick([['PEDAL!', 'I AM PEDALLING!'], ['LEFT!', 'YOUR OTHER LEFT!'], ['ARE YOU BRAKING?', 'NO. MAYBE.'], ['WHOSE IDEA WAS THIS?', 'YOURS!']])
-    const s1 = sign(q, 0, 2.6, -0.5, 0.55)
-    const s2 = sign(a, 0, 2.6, 0.6, 0.55)
+    const s1 = sign(q, 0, 2.7, SEATS[0] - 0.3, 0.55)
+    const s2 = sign(a, 0, 2.7, SEATS[1] - 0.3, 0.55)
     g.add(s1.sprite, s2.sprite)
     g.position.set(FAR_LANE, 0, -300)
     g.rotation.y = Math.PI
     return {
       ...mover('tandem', g, 5, (_dt, t) => {
-        s1.sprite.visible = t % 4 < 2
-        s2.sprite.visible = !s1.sprite.visible
+        const front = t % 4 < 2
+        s1.sprite.visible = front
+        s2.sprite.visible = !front
         g.rotation.z = Math.sin(t * 2.2) * 0.04
+        pedal(t)
+        // Whoever is talking makes a point of it: the captain looks back, the stoker throws up a hand.
+        heads[0].rotation.y += ((front ? 1.1 : 0) - heads[0].rotation.y) * 0.15
+        const up = front ? 0.74 : 2.4 + Math.sin(t * 9) * 0.3
+        freeArm[1].rotation.x += (up - freeArm[1].rotation.x) * 0.2
       }),
       dispose: () => {
         s1.dispose()
@@ -681,10 +783,9 @@ export const THIRD_PERKS: Perk[] = [
     armsDown(crew[0])
     const bike = tourBike('#8f9fe0')
     bike.position.set(side * 1.8, 0, 2.2)
-    g.add(bike, part(GEO.box, '#6b6484', [side * 1.6, 1.6, -2], [0.08, 3.2, 0.08]))
-    const s = sign('KONTROLLI', side * 1.6, 3.9, -2, 0.8)
+    g.add(bike)
     const s2 = sign(pick(['SOUP?', 'STAMP!', '600 KM TO GO']), side * 0.9, 2.9, 0.7, 0.5)
-    g.add(s.sprite, s2.sprite)
+    g.add(s2.sprite)
     g.position.set(off(side, 2.6), 0, ctx.z)
     return scenery('control', g, (_dt, t) => {
       crew[1].arms[0].rotation.z = 0.5 + Math.sin(t * 7) * 0.5
@@ -696,7 +797,6 @@ export const THIRD_PERKS: Perk[] = [
         m.scale.setScalar(0.2 + f * 0.4)
       })
     }, () => {
-      s.dispose()
       s2.dispose()
     })
   }),

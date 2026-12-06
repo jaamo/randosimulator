@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { GEO, part } from './lowpoly'
-import { ROAD_HALF, ROAD_X, type Biome } from './road'
+import { flagpole, ROAD_HALF, ROAD_X, type Biome } from './road'
 import { bird, fox, LANE_X, leg, PASS_X, person, trot, type Actor, type Legged } from './wildlife'
 
 /**
@@ -644,30 +644,42 @@ export const PERKS: Perk[] = [
     make: (ctx) => {
       const g = new THREE.Group()
       const side = either()
-      // Their own rock spire, rising out of the valley beside the road.
-      g.add(part(GEO.cone, '#b9b4d6', [0, 4, 0], [20, 62, 18], [0.03, 0.6, -side * 0.05]))
-      g.add(part(GEO.cone, '#a9a6cc', [3, -6, 4], [15, 40, 14], [0, 1.4, 0.08]))
-      g.add(part(GEO.cone, '#f7f3fb', [-0.2, 30.5, 0.2], [3.6, 9.5, 3.4], [0.03, 0.6, -side * 0.05]))
-      const rope = part(GEO.box, '#f0627e', [-side * 4.6, 12, 0], [0.07, 26, 0.07], [0, 0, side * 0.145])
-      g.add(rope)
+      // Their own peak, rising out of the valley beside the road, with a snowy summit to stand on.
+      const TOP = 10
+      const APEX = TOP - 0.2
+      g.add(part(GEO.cone, '#b9b4d6', [0, APEX - 22, 0], [34, 44, 30], [0, 0.6, 0]))
+      g.add(part(GEO.cone, '#a9a6cc', [5, APEX - 30, 6], [26, 40, 24], [0, 1.4, 0.06]))
+      g.add(part(GEO.cone, '#f7f3fb', [0, APEX - 3, 0], [9.6, 6, 8.6], [0, 0.6, 0]))
+      g.add(part(GEO.ico1, '#f7f3fb', [0, TOP - 0.75, 0], [2.7, 1.5, 2.6], [0, 0.4, 0]))
+      // They made it: the flag is planted and everybody is cheering.
+      const flag = flagpole(-side)
+      flag.group.position.set(0, TOP, 0)
+      g.add(flag.group)
       const team = [0, 1, 2].map((i) => {
         const p = person()
-        p.group.rotation.set(0, side * (Math.PI / 2), 0)
+        const a = (i / 3) * Math.PI * 2 + 0.5
+        p.group.position.set(Math.cos(a) * 0.85, TOP - 0.1, Math.sin(a) * 0.85)
+        // Looking out over the valley, towards the road.
+        p.group.rotation.y = side * (Math.PI / 2) + (i - 1) * 0.5
         p.group.scale.setScalar(1.25)
         g.add(p.group)
-        return { ...p, h: 3 + i * 7 }
+        return p
       })
-      g.position.set(off(side, 17), 0, ctx.z)
-      return scenery('climbers', g, (dt, t) => {
-        team.forEach((c, i) => {
-          c.h += dt * 0.35
-          if (c.h > 24) c.h = 24
-          // The face leans back as it rises: stay on it.
-          c.group.position.set(-side * (8.3 - c.h * 0.29), c.h, 0.4 * (i - 1))
-          c.arms[0].rotation.z = 0.2 + Math.max(0, Math.sin(t * 2.2 + i * 2)) * 0.5
-          c.arms[1].rotation.z = -0.2 - Math.max(0, Math.sin(t * 2.2 + i * 2 + Math.PI)) * 0.5
-        })
-      })
+      g.position.set(off(side, 30), 0, ctx.z)
+      return scenery(
+        'climbers',
+        g,
+        (dt, t) => {
+          flag.animate(t, dt)
+          team.forEach((c, i) => {
+            // Both arms up, waving, with a little jump now and then.
+            c.arms[0].rotation.z = 0.4 + Math.sin(t * 6 + i * 2) * 0.4
+            c.arms[1].rotation.z = -0.4 - Math.sin(t * 6 + i * 2 + 1) * 0.4
+            c.group.position.y = TOP - 0.1 + Math.max(0, Math.sin(t * 3 + i * 2.1)) * 0.25
+          })
+        },
+        () => flag.group.traverse((o) => o.userData.own && (o as THREE.Mesh).geometry.dispose()),
+      )
     },
   },
   {
@@ -1524,24 +1536,39 @@ export const PERKS: Perk[] = [
         burner.position.z = 6.6
         burner.scale.set(0.9, 3.5, 0.9)
         j.add(burner)
-        j.scale.setScalar(2.4)
+        j.scale.setScalar(3.4)
         j.rotation.order = 'YXZ'
+        // Far off in the sky: the haze must not swallow them.
+        j.traverse((o) => {
+          const m = o as THREE.Mesh
+          if (!m.isMesh) return
+          const key = (m.material as THREE.Material).uuid
+          if (!clear.has(key)) {
+            const c = (m.material as THREE.MeshLambertMaterial).clone()
+            c.fog = false
+            clear.set(key, c)
+          }
+          m.material = clear.get(key)!
+        })
         g.add(j)
         return j
       }
+      const clear = new Map<string, THREE.Material>()
       const a = jet('#8f9aa8')
       const b = jet('#6f7f6a')
+      const tracer = new THREE.MeshBasicMaterial({ color: '#fff3a0', fog: false })
       const tracers = Array.from({ length: 5 }, () => {
-        const m = new THREE.Mesh(GEO.box, new THREE.MeshBasicMaterial({ color: '#fff3a0' }))
-        m.scale.set(0.25, 0.25, 5)
+        const m = new THREE.Mesh(GEO.box, tracer)
+        m.scale.set(0.5, 0.5, 9)
         m.visible = false
         g.add(m)
         return m
       })
       const side = either()
-      g.position.set(side * rnd(20, 70), rnd(60, 75), ctx.z + 70)
+      // A long way off and high up: something to watch, not something that passes overhead.
+      g.position.set(side * rnd(40, 110), rnd(46, 58), -rnd(340, 380))
       // Both fly the same twisting loop, one a little behind the other.
-      const pos = (u: number, out: THREE.Vector3) => out.set(Math.sin(u) * 130, Math.sin(u * 2.1) * 34, Math.sin(u * 0.5 + 1) * 120 + Math.cos(u) * 60)
+      const pos = (u: number, out: THREE.Vector3) => out.set(Math.sin(u) * 150, Math.sin(u * 2.1) * 18, Math.sin(u * 0.5 + 1) * 70 + Math.cos(u) * 50)
       const p = new THREE.Vector3()
       const q = new THREE.Vector3()
       const place = (j: THREE.Group, u: number) => {
@@ -1552,17 +1579,17 @@ export const PERKS: Perk[] = [
         j.rotateY(Math.PI)
         j.rotateZ(Math.cos(u) * 1.1)
       }
-      let passed = false
+      let life = 0
       let shot = 0
       return {
         kind: 'dogfight',
         group: g,
-        update: (dt, scroll) => {
+        update: (dt) => {
           const t = performance.now() / 1000
-          g.position.z += scroll * 0.4
+          life += dt
           const u = t * 0.55
           place(a, u)
-          place(b, u - 0.32 - Math.sin(t * 0.3) * 0.08)
+          place(b, u - 0.85 - Math.sin(t * 0.3) * 0.15)
           // The chaser fires in bursts.
           const firing = Math.sin(t * 0.9) > 0.55
           tracers.forEach((m, i) => {
@@ -1574,16 +1601,13 @@ export const PERKS: Perk[] = [
           shot -= dt
           if (firing && shot <= 0) {
             shot = 0.09
-            ctx.sound('gun', 0.5)
+            ctx.sound('gun', 0.12)
           }
-          const close = Math.max(0, 1 - a.getWorldPosition(q).length() / 190)
-          if (close > 0.25 && !passed) {
-            passed = true
-            ctx.sound('jetpass')
-          }
-          if (close < 0.05) passed = false
-          ctx.shake(Math.max(0, close - 0.3) * 0.7)
-          return g.position.z < 500
+          return life < 50
+        },
+        dispose: () => {
+          tracer.dispose()
+          clear.forEach((m) => m.dispose())
         },
       }
     },

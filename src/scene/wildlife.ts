@@ -235,7 +235,7 @@ function dog(breed: DogBreed): Legged {
   }
   const tail = new THREE.Group()
   tail.position.set(0, top - girth * 0.15, len / 2)
-  if (breed.tail === 'long') tail.add(part(GEO.box, coat, [0, 0.12, 0.12], [0.06, 0.06, 0.4], [0.8, 0, 0]))
+  if (breed.tail === 'long') tail.add(part(GEO.box, coat, [0, 0.14, 0.14], [0.06, 0.06, 0.4], [-0.8, 0, 0]))
   else if (breed.tail === 'curl') tail.add(part(GEO.ico, accent, [0, 0.12, 0.02], [0.16, 0.2, 0.16]))
   else tail.add(part(breed.fluffy ? GEO.ico : GEO.box, coat, [0, 0.05, 0.04], [0.1, 0.1, 0.1]))
   if (breed.fluffy) group.add(part(GEO.ico1, coat, [0, legLen + girth * 0.6, -len * 0.3], [girth * 1.25, girth * 1.2, girth * 1.2]))
@@ -277,6 +277,22 @@ function cat(): { group: THREE.Group; head: THREE.Group; tail: THREE.Group } {
   group.add(head, tail)
   group.scale.setScalar(1.25)
   return { group, head, tail }
+}
+
+const hazeless = new Map<string, THREE.Material>()
+/** Gives everything in `g` materials that the haze does not swallow, for things far off in the sky. */
+function clearOfHaze(g: THREE.Group) {
+  g.traverse((o) => {
+    const m = o as THREE.Mesh
+    if (!m.isMesh || Array.isArray(m.material)) return
+    let clear = hazeless.get(m.material.uuid)
+    if (!clear) {
+      clear = m.material.clone()
+      ;(clear as THREE.MeshLambertMaterial).fog = false
+      hazeless.set(m.material.uuid, clear)
+    }
+    m.material = clear
+  })
 }
 
 function airplane(landing = false): THREE.Group {
@@ -605,7 +621,11 @@ export class Wildlife {
           trot(model, 0, 0)
           g.position.y = 0
         }
-        if (model.tail) model.tail.rotation.y = Math.sin(t * 14) * 0.6
+        // A happy wag: the tail swings side to side from its root, not spun around.
+        if (model.tail) {
+          model.tail.rotation.z = Math.sin(t * 9) * 0.45
+          model.tail.rotation.y = Math.sin(t * 9) * 0.2
+        }
         model.head.rotation.x = Math.sin(t * 3) * 0.08
         return g.position.z < 14
       },
@@ -680,7 +700,8 @@ export class Wildlife {
           g.rotation.z = 0
         }
         this.rumble = Math.max(this.rumble, 1 - Math.hypot(g.position.x, g.position.y, g.position.z) / 110)
-        return g.position.z < 60 && g.position.z > -700 && t < 80
+        // It starts behind the rider, so only the rollout is checked against the edges of the world.
+        return t < time || (g.position.z < 60 && g.position.z > -700 && t < 80)
       },
     })
   }
@@ -688,10 +709,12 @@ export class Wildlife {
   private spawnPlane() {
     const g = airplane()
     const dir = Math.random() < 0.5 ? 1 : -1
-    g.position.set(-dir * 420, 95 + Math.random() * 60, -160 - Math.random() * 160)
+    // Low enough over the horizon to be inside the view, and far enough to cross it slowly.
+    g.position.set(-dir * 420, 42 + Math.random() * 26, -280 - Math.random() * 100)
     const heading = dir * (Math.PI / 2) * (0.8 + Math.random() * 0.15)
     g.rotation.y = -heading
-    g.scale.setScalar(1.6)
+    g.scale.setScalar(2.4)
+    clearOfHaze(g)
     const vx = Math.sin(heading) * 38
     const vz = -Math.cos(heading) * 38
     this.add({

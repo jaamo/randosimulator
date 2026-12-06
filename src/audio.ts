@@ -132,8 +132,42 @@ export class Sound {
       this.tone(520, 0.13, 0.14, 'sine', 240)
       this.tone(480, 0.13, 0.12, 'sine', 220, 0.17)
     } else {
-      for (let i = 0; i < 3; i++) this.burst(0.07, 0.35, 1400 + Math.random() * 1200, i * 0.11)
+      // Chewing with relish: "mums mums".
+      this.mums(0)
+      this.mums(0.34)
     }
+  }
+
+  /**
+   * One cartoon "mums": a hummed voice whose mouth opens and shuts (m-u-m), ending on a little "s".
+   * The voice is a buzzy low note; the mouth is a filter that lets more of it through while open.
+   */
+  private mums(delay: number) {
+    const ctx = this.ctx
+    if (!ctx || !this.master) return
+    const t = ctx.currentTime + delay
+    const pitch = 135 + Math.random() * 25
+    const voice = ctx.createOscillator()
+    voice.type = 'sawtooth'
+    voice.frequency.setValueAtTime(pitch, t)
+    voice.frequency.linearRampToValueAtTime(pitch * 1.18, t + 0.09)
+    voice.frequency.linearRampToValueAtTime(pitch * 0.9, t + 0.24)
+    const mouth = ctx.createBiquadFilter()
+    mouth.type = 'lowpass'
+    mouth.Q.value = 5
+    mouth.frequency.setValueAtTime(260, t)
+    mouth.frequency.linearRampToValueAtTime(260, t + 0.05)
+    mouth.frequency.linearRampToValueAtTime(680, t + 0.11)
+    mouth.frequency.linearRampToValueAtTime(250, t + 0.2)
+    const gain = ctx.createGain()
+    gain.gain.setValueAtTime(0.0001, t)
+    gain.gain.exponentialRampToValueAtTime(0.2, t + 0.03)
+    gain.gain.setValueAtTime(0.2, t + 0.2)
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.26)
+    voice.connect(mouth).connect(gain).connect(this.master)
+    voice.start(t)
+    voice.stop(t + 0.28)
+    this.burst(0.07, 0.07, 6500, delay + 0.23)
   }
 
   /** An airliner passing right overhead: a rising whine over a long roar. */
@@ -209,21 +243,47 @@ export class Sound {
     this.burst(4, 0.3, 60, delay + 0.9)
   }
 
-  /** The bike bell: ring-ring. */
+  /**
+   * The bike bell, the thumb-lever kind: "brrring-brrring". Each ring is a striker rattling against
+   * the dome a dozen times, and the dome is a struck bell: a few clashing overtones rather than one
+   * clean note, with a pair of close pitches beating against each other for the shimmer.
+   */
   bell() {
-    for (const at of [0, 0.2]) {
-      this.tone(2090, 0.9, 0.11, 'sine', undefined, at)
-      this.tone(3140, 0.6, 0.06, 'sine', undefined, at)
-      this.tone(4710, 0.3, 0.03, 'triangle', undefined, at)
-      this.burst(0.012, 0.18, 6000, at)
+    const DOME = 1480
+    const PARTIALS: [number, number, number][] = [
+      // pitch as a multiple of the dome's, loudness, how long it rings
+      [1, 0.055, 1],
+      [1.012, 0.04, 1],
+      [2.76, 0.045, 0.6],
+      [2.79, 0.03, 0.6],
+      [5.4, 0.03, 0.32],
+      [8.93, 0.014, 0.16],
+    ]
+    for (const ring of [0, 0.36]) {
+      const STRIKES = 11
+      for (let i = 0; i < STRIKES; i++) {
+        const at = ring + i * 0.024
+        const last = i === STRIKES - 1
+        // The lever throws the striker hardest at first; the last hit is left to ring out.
+        const force = 1 - (i / STRIKES) * 0.55
+        for (const [ratio, volume, ring] of PARTIALS) this.tone(DOME * ratio, (last ? 0.9 : 0.09) * ring, volume * force, 'sine', undefined, at)
+        this.burst(0.006, 0.1 * force, 7000, at)
+      }
     }
   }
 
-  /** The camera: a click, and the mirror coming back. */
+  /** The camera: "ka-chick". The mirror slaps up, the shutter runs, and the mirror drops back. */
   shutter() {
-    this.burst(0.03, 0.5, 3500)
-    this.burst(0.05, 0.35, 1500, 0.07)
-    this.tone(1800, 0.03, 0.04, 'square', undefined, 0.01)
+    // Mirror up: a sharp click with a little thump of the body behind it.
+    this.burst(0.018, 1.2, 4200)
+    this.burst(0.03, 0.7, 1300)
+    this.tone(210, 0.05, 0.22, 'triangle', 90)
+    // The shutter curtains running across.
+    this.burst(0.07, 0.3, 2600, 0.025)
+    // Mirror down: a second, slightly duller click.
+    this.burst(0.022, 1.0, 3000, 0.12)
+    this.burst(0.04, 0.6, 900, 0.12)
+    this.tone(170, 0.06, 0.2, 'triangle', 70, 0.12)
   }
 
   /** A dog at the roadside. */

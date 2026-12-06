@@ -178,7 +178,7 @@ list lives in `src/scene/perks.ts`.
 | Rats on the road | Wasteland | 6 |
 | Dog, cat, airplane, camping cyclists | Most places | 2.5–4 |
 | Campervan, motorcycle | Most roads | 4 |
-| Climbers on a rock spire | Mountain ridge | 4 |
+| Climbers on a summit with the Finnish flag | Mountain ridge | 4 |
 | Tractor ploughing, with gulls | Farm fields | 3.5 |
 | Swimmers | Lake | 3.5 |
 | Tractor with a hay trailer on the road | Fields, grass, forest, lake | 3 |
@@ -426,6 +426,18 @@ pass beside the road.
   from the server is not shown anywhere at the moment.
 - There is no restart button in the game. The server still has a restart action (back to 0 km on
   the Helekama Polkuri with Water, longest ride kept), but nothing in the HUD calls it.
+
+## Usage statistics
+
+Every visit to the game is one row in the `play_sessions` table: `id` (random, made by the browser
+for that visit), `user_id` (empty for a guest), `started_at` and `ended_at` (server clock, ms).
+
+- The game reports in when it opens, once a minute while it is on screen, and when the tab is hidden
+  or closed. The first report sets the start; each one moves the end.
+- A tab left in the background does not report, so it does not count as playing. Coming back after
+  more than 30 minutes starts a new visit.
+- If the last report is lost (crash, no network), the end is at most a minute early.
+- Nothing else is stored: no IP address, browser or device.
 
 ## Who decides
 

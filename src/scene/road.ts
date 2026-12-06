@@ -142,7 +142,7 @@ function finnishFlagMaterial(): THREE.MeshLambertMaterial {
 }
 
 /** A flagpole with the Finnish flag flying from it. `away` is -1 or 1: which way the flag streams. */
-function flagpole(away: number): { group: THREE.Group; animate: Animate } {
+export function flagpole(away: number): { group: THREE.Group; animate: Animate } {
   const group = new THREE.Group()
   const HEIGHT = 6
   const [W, H] = [2.7, 1.65]

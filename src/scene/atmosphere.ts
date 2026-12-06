@@ -427,16 +427,17 @@ export class Atmosphere {
     }
     this.earth.visible = this.space > 0.3
 
-    // Distant thunderstorm: the cloud drifts in, flickers from inside, and now and then throws a bolt.
+    // Distant thunderstorm: the cloud gathers in the sky, flickers from inside, and now and then throws a bolt.
     const th = this.thunder
     const wanted = th.wanted && this.space < 0.1 && fogginess < 0.3
     th.shown += ((wanted ? 1 : 0) - th.shown) * Math.min(1, dt * 0.12)
     this.thunderhead.visible = th.shown > 0.02
     if (this.thunderhead.visible) {
-      // Low on the horizon, under the ordinary clouds; it rises into view as it arrives.
-      this.thunderhead.position.set(th.side * 300, 70 - (1 - th.shown) * 190, -520)
+      // It gathers where it hangs: the cloud swells in the sky rather than climbing out of the ground.
+      this.thunderhead.position.set(th.side * 300, 70, -520)
       this.thunderhead.rotation.y = -th.side * 0.5
-      this.thunderhead.scale.set(1.5, 0.8, 1)
+      const grown = 0.05 + 0.95 * th.shown * th.shown * (3 - 2 * th.shown)
+      this.thunderhead.scale.set(1.5 * grown, 0.8 * grown, grown)
       th.flash = Math.max(0, th.flash - dt * 5)
       th.next -= dt
       if (th.next <= 0 && th.shown > 0.6) {

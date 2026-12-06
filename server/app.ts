@@ -14,7 +14,7 @@ import {
   type DrinkState,
   type RideState,
 } from '../shared/game.js'
-import { db, getUser, saveRide, type UserRow } from './db.js'
+import { db, getUser, recordSession, saveRide, type UserRow } from './db.js'
 
 const COOKIE = 'rando_session'
 const SESSION_DAYS = 90
@@ -195,6 +195,16 @@ app.post('/auth/logout', (c) => {
 })
 
 // Heartbeat from an open game. It carries no numbers: the server works out the ride itself.
+// Usage statistics. The game calls this when it opens, once a minute while it is on screen and
+// when it is put away, so the last call marks the end of the visit. Guests are counted too.
+app.post('/session', async (c) => {
+  const id = (await readBody(c)).id
+  if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/.test(id)) return c.json({ error: 'Bad session id' }, 400)
+  const user = await sessionUser(c)
+  await recordSession(id, user?.id ?? null, Date.now())
+  return c.json({ ok: true })
+})
+
 app.post('/sync', action())
 
 app.post('/eat', action((ride) => ({ ride: eat(ride) })))
