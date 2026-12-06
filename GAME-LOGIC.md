@@ -42,13 +42,25 @@ There are ten foods, in this order:
 - Foods unlock by **kilometres ridden on the current bike**. Riding hungry (10 km/h) therefore
   unlocks things more slowly than riding fed.
 
+## Night and the light
+
+- It is **dark from 21:00 to 06:00** by the rider's own clock.
+- Riding in the dark **without the front light, the speed is capped at 10 km/h**, whatever the food
+  and even with an energy drink. The tank drains as usual.
+- The light is switched with the Light button, the L key, or by clicking the lamp on the handlebar.
+  It can be switched on at any time of day.
+- **At 08:00 every morning the light switches itself off.** So it has to be switched on again for
+  each night, and a rider who forgets rides that night at 10 km/h, also while the game is closed.
+- While it is dark and the light is off, a warning shows under the speed and the Light button pulses.
+- New rides, and rides from before this rule, start with the light off.
+
 ## Bikes
 
 | | Bike | Speed range |
 | --- | --- | --- |
-| 1 | 🚲 Steel hybrid | 15–20 km/h |
-| 2 | 🚴 Lightweight randonneur | 20–28 km/h |
-| 3 | 🚀 Carbon bike | 28–40 km/h |
+| 1 | 🚲 Helekama Polkuri (steel hybrid) | 15–20 km/h |
+| 2 | 🚴 Kynion Grvel (lightweight randonneur) | 20–28 km/h |
+| 3 | 🚀 Superfast Carbon (carbon race bike) | 28–40 km/h |
 
 - A new bike is offered once you have ridden enough kilometres on the current one: **3,000 km** on
   the steel hybrid, **9,000 km** on the randonneur. By then all ten foods are unlocked.
@@ -139,8 +151,7 @@ announced and comes up a few hundred metres ahead.
 The airport is the last thing to open: the road runs between the terminal and the runway, and
 airliners come in to land right over the rider's head.
 
-Total distance carries over from bike to bike, so a new bike keeps its scenery. Restarting the
-ride closes them again. Scenery is only for show: it changes nothing about speed or energy.
+Total distance carries over from bike to bike, so a new bike keeps its scenery. Scenery is only for show: it changes nothing about speed or energy.
 
 ## Weather
 
@@ -255,9 +266,79 @@ Sixty more, in `src/scene/perks2.ts` (places are given by their code names):
 | Hut on chicken legs | swamp, forest | 0.5 |
 | Solar eclipse | Anywhere on Earth | 0.25 |
 
+And sixty-one more, in `src/scene/perks3.ts`:
+
+| Sight | Where | Weight |
+| --- | --- | --- |
+| Lightning strikes a tree | forest, meadow, field, swamp | 5 |
+| Midsummer bonfire | lake | 4 |
+| Owl gliding through the beam | forest, snow, swamp, field, meadow | 4 |
+| Bats around the bike light | Anywhere on Earth | 4 |
+| Snowplough throwing snow | snow | 3.5 |
+| Hedgehog family crossing | forest, suburb, meadow, field | 3.5 |
+| Kid on a tiny bike racing you | suburb | 3.5 |
+| Cranes flying in a V | field, meadow, lake, swamp, forest | 3 |
+| Tumbleweeds, or a runaway shopping trolley | desert, wasteland, city, suburb, industrial | 3 |
+| Mushroom pickers | forest, swamp | 3 |
+| Berry seller | forest, lake, field, meadow, suburb | 3 |
+| Swans, one of them hissing | lake | 3 |
+| Cows that all turn to look | field, meadow | 3 |
+| Butterflies around the handlebars | forest, lake, field, meadow | 3 |
+| Window cleaners on a gondola | city | 3 |
+| Escaped robot lawnmower | suburb | 3 |
+| Alphorn player on a ledge | ridge | 3 |
+| Baggage carts losing suitcases | airport | 3 |
+| Double rainbow with a pot of gold | forest, lake, field, meadow | 2.5 |
+| Vintage car rally | forest, lake, field, meadow, suburb, desert, ridge | 2.5 |
+| Arguing tandem riders | forest, lake, field, meadow, suburb, desert, snow | 2.5 |
+| Smug recumbent rider | forest, lake, field, meadow, suburb, desert, city | 2.5 |
+| School bus full of waving kids | forest, field, meadow, suburb, city, lake | 2.5 |
+| Timber lorry losing a log | forest, snow, field, industrial | 2.5 |
+| Tour bus of photographing tourists | lake, ridge, city, desert, forest, bridge | 2.5 |
+| Brevet control with soup | forest, lake, field, meadow, suburb, snow | 2.5 |
+| Photographer in the ditch | forest, lake, field, meadow, ridge, desert, snow, bridge | 2.5 |
+| Maypole dance | meadow, field | 2.5 |
+| Landscape painter | lake, meadow, field, ridge, forest, bridge | 2.5 |
+| Sleeper in a hammock | forest, lake, meadow, swamp | 2.5 |
+| Lumberjacks racing a saw | forest, snow | 2.5 |
+| Beaver felling a tree | lake, swamp | 2.5 |
+| Stork nest on a pole | field, meadow, suburb, swamp | 2.5 |
+| Flash mob | city, suburb | 2.5 |
+| Drawbridge opening for a boat | bridge | 2.5 |
+| Old prospector with a donkey | desert | 2.5 |
+| St Bernard trotting alongside | ridge, snow | 2.5 |
+| Snow castle with lanterns | snow | 2.5 |
+| Vending machine that still works | wasteland | 2.5 |
+| Astronaut playing golf | moon | 2.5 |
+| Plane towing a banner | Anywhere on Earth | 2 |
+| Juggling unicyclist | suburb, city, meadow, field, lake | 2 |
+| Road painter with a wobbly line | forest, field, meadow, suburb, desert, industrial | 2 |
+| Elk swimming across the lake | lake | 2 |
+| Wingsuit flyer | bridge, ridge | 2 |
+| Land yacht on the flats | desert | 2 |
+| Ski jumper over the road | snow | 2 |
+| Balloon race with a flying coffee cup | field, meadow, lake, suburb | 1.5 |
+| Huge harvest moon | Anywhere on Earth | 1.5 |
+| Waterspout | lake, bridge | 1.5 |
+| Sandstorm rolling in | desert | 1.5 |
+| Tree hung with old bikes | forest, lake, field, meadow | 1.5 |
+| Crane lifting a house over the road | industrial, suburb, city | 1.5 |
+| Giant sunflower that follows you | wasteland | 1.5 |
+| Skywriter drawing a heart | Anywhere on Earth | 1.2 |
+| Chimney demolition | industrial | 1.2 |
+| Comet | Anywhere | 1 |
+| Lynx watching from a rock | forest, snow, ridge | 1 |
+| Ghost on a penny-farthing | swamp, forest | 0.8 |
+| Giant inflatable duck | city | 0.7 |
+| Space shuttle piggybacking on a jumbo | airport | 0.5 |
+
 Some need the right moment as well as the right place: northern lights, shooting stars, fireworks
 and will-o'-the-wisps only come at night, a solar eclipse only by day in dry weather, and a rainbow
-only in the minutes after rain has stopped (which is why its weight is so high).
+only in the minutes after rain has stopped (which is why its weight is so high). Of the newest
+batch, the comet, the harvest moon, the owl, the bats, the midsummer bonfire and the ghost on a
+penny-farthing wait for night; hedgehogs come out at dusk or in the rain; lightning only strikes
+a tree while it is raining; and the skywriter, the banner plane, the butterflies and a few others
+keep to daylight.
 
 The Moon has its own few sights (rocket launch, monolith, aliens playing football, a buggy race)
 and nothing from Earth. Sights change nothing about speed or energy.
@@ -266,20 +347,57 @@ and nothing from Earth. Sights change nothing about speed or energy.
 
 | Bike | Cockpit | Hands | Cycling computer |
 | --- | --- | --- | --- |
-| Steel hybrid | Flat bar with leather grips, bell, wicker basket | Bare | Small black-and-white screen: speed only |
-| Lightweight randonneur | Drop bar, clip-on aero bars, roll bag | Gloves | Colour screen: speed and distance |
+| Steel hybrid | Flat bar with leather grips, bell, wicker basket | Bare, blue sleeves | Small black-and-white screen: speed only |
+| Lightweight randonneur | Drop bar, clip-on aero bars, roll bag | Gloves, blue sleeves | Colour screen: speed and distance |
 | Carbon bike | One-piece carbon bar, carbon aero bars, deep rim, slim bag | Gloves, a sports watch and a black jersey | Colour screen: speed, distance, power, cadence and a map |
+
+The bottom of the screen holds the buttons: Light in the left corner, the shutter in the right, and
+in the middle the big Eat button with a smaller Bike card on its left and a Next card (the next food
+or bike to earn) on its right. The bar showing how far the next one is sits in the energy box, under
+the energy bar.
+
+Pressing the Bike card opens the **bike dialog**: a turning 3D model of each of
+the three bikes (drag to turn it), its story and its top speed. The bikes are laid out on a **timeline** of
+kilometres (0–3,000, 3,000–12,000, 12,000 +) with a marker where the rider is; pressing a stretch
+shows that bike. The stretches are drawn on a square-root scale so the first one stays readable.
+Things on the handlebar work when clicked or tapped: the Polkuri's **bell** rings, and the **front
+light** switches on and off (the same switch as the light button and the L key).
+
+Foods, the energy drink and the bikes are shown with small pictures of their 3D models instead of
+emoji; locked foods and bikes show a padlock. Reaching a new bike shows one full-screen
+celebration, and its "Let's ride!" button (or Space, or a tap) puts the rider on the bike: there is
+no separate dialog and no way to stay on the old one.
+
+Each bike has a story, told in the dialog:
+
+- **Helekama Polkuri:** your dad bought it in the 80s and never really rode it, then gave it to
+  you. Every part is original. Reliable, but you really hope it lasts.
+- **Kynion Grvel:** a year of bonuses went into it. Light aluminium, upgraded by you to a trendy
+  1x12 setup over a few nights, a lot of YouTube tutorials and some beer.
+- **Superfast Carbon:** bought with the family holiday budget. Your kids don't have toys, but you
+  do. Ultralight, fast carbon. You can't lose with this one.
+
+Pressing the Next card opens the **food dialog**: the ten foods with their speed on
+the current bike, which are earned, which is on the menu, how far the next one is, a progress bar, and a turning
+model of whichever food is picked.
 
 Power and cadence on the carbon bike's computer are for show. They are worked out from the speed
 and play no part in the rules.
 
 ## Camera
 
-Press **C** or the 📷 button to take a photo. The left hand whips out a camera, and the picture is
+Press **C** or the round shutter button in the bottom right corner to take a photo. The left hand whips out a camera, and the picture is
 the view as it was at that moment: the scene and the bike, without the HUD, with
-`rando.kampiapina.com` in the bottom left corner. The latest photo sits in the bottom right corner
-of the screen, where it can be saved as a JPEG or put away. Photos stay in the browser; nothing is
+`rando.kampiapina.com` in the bottom left corner. The latest photo sits just above the
+shutter button, where it can be saved as a JPEG or put away. Photos stay in the browser; nothing is
 uploaded.
+
+## Looking around
+
+Hold the **left** or **right arrow key** to look to that side, or drag sideways on the scene (on a
+phone, swipe and hold): drag right to see what is on the left, as if turning the view by hand.
+Letting go looks ahead again. It changes nothing about the ride; it is there for the sights that
+pass beside the road.
 
 ## Energy drink
 
@@ -294,16 +412,25 @@ uploaded.
 - The timer keeps running while the game is in a background tab, so the sound can call you back.
   A game counts as open while it is heard from at least every 2.5 minutes.
 
-## Top list and restart
+## Top list
 
 - The top list ranks riders by their **longest ride**: total kilometres over all bikes.
-- Restart puts you back at 0 km on the steel hybrid with Vesi. Your longest ride stays on the list.
+- A **Top 10 panel** sits in the top right corner all the time; the Top list button hides and
+  shows it (it starts hidden on a phone). Every line has its position in front of the name. The
+  player is always on it: in place when in the top ten, otherwise on an extra line at the bottom
+  with their own position.
+- **For now the panel shows made-up riders**, not the real list (`src/toppanel.ts`). The real list
+  from the server is not shown anywhere at the moment.
+- There is no restart button in the game. The server still has a restart action (back to 0 km on
+  the Helekama Polkuri with Vesi, longest ride kept), but nothing in the HUD calls it.
 
 ## Who decides
 
 - For a signed-in rider the server runs these rules and has the last word. The browser sends only
-  what the rider did (ate, upgraded, grabbed the drink, restarted) plus a heartbeat every 20
+  what the rider did (ate, upgraded, grabbed the drink, switched the light) plus a heartbeat every 20
   seconds; it never sends a distance, a speed or a tank level. The server works the ride out from
   the time that has passed, and it picks the moment the energy drink appears.
+- The one thing taken from the browser is the rider's **time zone**, sent with every request, so
+  that night falls by their own clock. It is kept within the range of real time zones.
 - A guest's ride lives in the browser only, with the same rules. A new account may bring along up
   to 25 km of guest distance.

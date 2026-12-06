@@ -12,7 +12,9 @@ import {
   type Environment,
   FOODS,
   foodSpeed,
+  inTheDark,
   newRide,
+  setLight,
   TANK_SECONDS,
   unlockedFood,
   updateDrink,
@@ -22,7 +24,7 @@ import {
   type Food,
   type RideState,
 } from '../shared/game'
-import { api, type User } from './api'
+import { api, timeZone, type User } from './api'
 
 const SAVE_KEY = 'rando.save.v2'
 const SYNC_EVERY = 20_000
@@ -71,6 +73,45 @@ export class Game {
   private lastSync = Date.now()
   private bonkAnnounced = false
   private upgradeAnnounced = false
+  /** Debug: how far the game's clock is ahead of the real one, ms. */
+  private skew = 0
+
+  /** The time the rules go by. */
+  private now() {
+    return Date.now() + this.skew
+  }
+
+  /** It is dark and the light is off: the speed is capped until it is switched on. */
+  get inTheDark() {
+    return inTheDark(this.ride, this.now())
+  }
+
+  get lightOn() {
+    return this.ride.light
+  }
+
+  /** Switches the front light. */
+  setLight(on: boolean): boolean {
+    const next = setLight(this.ride, on)
+    if (!next) return false
+    this.ride = next
+    if (this.online) void this.send(() => api.light(on))
+    else this.saveGuest()
+    return true
+  }
+
+  /** Debug: makes it this hour of the day for the rules, or follows the real clock again with null. Stops saving. */
+  holdHour(hour: number | null) {
+    this.detached = true
+    const before = this.skew
+    if (hour === null) this.skew = 0
+    else {
+      const d = new Date()
+      const real = d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600
+      this.skew = (hour - real) * 3_600_000
+    }
+    this.lastTick += this.skew - before
+  }
 
   get distance() {
     return this.ride.distance
@@ -145,13 +186,15 @@ export class Game {
   private loadGuest() {
     const now = Date.now()
     this.user = null
-    this.ride = newRide()
+    this.ride = { ...newRide(), tz: timeZone() }
     this.guestDrink = null
     let seen = 0
     try {
       const save = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null') as GuestSave | null
       if (save && isFinite(save.ride.distance) && BIKES[save.ride.bike] && FOODS[save.ride.food]) {
-        this.ride = advance(save.ride, (now - save.at) / 1000)
+        // Saves from before the night rule have no light: it starts switched off.
+        const saved = { ...save.ride, light: save.ride.light === true, tz: timeZone() }
+        this.ride = advance(saved, (now - save.at) / 1000, now)
         this.awayGain = this.ride.distance - save.ride.distance
         this.guestDrink = save.drink
         seen = save.at
@@ -169,6 +212,7 @@ export class Game {
     const now = Date.now()
     this.user = user
     this.ride = user.ride
+    this.skew = 0
     this.bestDistance = Math.max(user.bestDistance, user.ride.distance)
     this.drink = user.drink && { at: now + user.drink.in, until: now + user.drink.left }
     this.lastTick = this.lastSync = now
@@ -238,17 +282,18 @@ export class Game {
 
   /** Advances the ride by the real time that has passed, even if the tab was asleep. */
   tick() {
-    const now = Date.now()
+    const now = this.now()
     const elapsed = Math.max(0, (now - this.lastTick) / 1000)
     this.lastTick = now
     const hadFood = this.foodLevel
     const hadScenery = this.scenery
-    const ride = advance(this.ride, elapsed)
+    if (this.ride.tz !== timeZone()) this.ride = { ...this.ride, tz: timeZone() }
+    const ride = advance(this.ride, elapsed, now)
     if (elapsed > 30) this.awayGain = ride.distance - this.ride.distance
     this.ride = ride
     this.bestDistance = Math.max(this.bestDistance, ride.distance)
 
-    const target = currentSpeed(ride)
+    const target = currentSpeed(ride, now)
     const dt = Math.min(elapsed, 0.25)
     // Slowing down when bonked is quicker than building speed back up.
     this.speed += (target - this.speed) * (1 - Math.exp(-dt / (target < this.speed ? 1.2 : 2.2)))
@@ -270,8 +315,9 @@ export class Game {
     }
     this.drinkShown = offered
 
-    if (now - this.lastSave > SAVE_EVERY) this.guestHeartbeat(now, this.lastSave)
-    if (this.user && now - this.lastSync > SYNC_EVERY) void this.sync()
+    const real = Date.now()
+    if (real - this.lastSave > SAVE_EVERY) this.guestHeartbeat(real, this.lastSave)
+    if (this.user && real - this.lastSync > SYNC_EVERY) void this.sync()
   }
 
   /** For a guest this browser does what the server does for an account: schedule the drink and save. */
@@ -310,8 +356,8 @@ export class Game {
       await this.queue
       this.adopt(await api.restart())
     } else {
-      this.ride = newRide()
-      this.lastTick = Date.now()
+      this.ride = { ...newRide(), tz: timeZone() }
+      this.lastTick = this.now()
       this.saveGuest()
     }
   }

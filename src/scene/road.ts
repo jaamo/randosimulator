@@ -728,7 +728,22 @@ export class Road {
     return this.chunks[this.chunks.length - 1].plan.biome
   }
 
-  /** Which side of the road the current stretch's lake or runway is on. */
+  /** Height of the ground at a point in the world, as the terrain mesh has it (between its grid points). */
+  groundAt(x: number, z: number): number {
+    const chunk = this.chunks.find((c) => c.mesh.position.z >= z && c.mesh.position.z - CHUNK < z)
+    if (!chunk || x <= XS[0] || x >= XS[XS.length - 1]) return 0
+    const row = ((chunk.mesh.position.z - z) / CHUNK) * ROWS
+    const j = Math.min(ROWS - 1, Math.floor(row))
+    let i = 0
+    while (i < XS.length - 2 && XS[i + 1] <= x) i++
+    const u = (x - XS[i]) / (XS[i + 1] - XS[i])
+    const v = row - j
+    const g = chunk.plan.index * ROWS + j
+    const h = (di: number, dj: number) => heightAt(chunk.plan, i + di, g + dj)
+    return (h(0, 0) * (1 - u) + h(1, 0) * u) * (1 - v) + (h(0, 1) * (1 - u) + h(1, 1) * u) * v
+  }
+
+
   get side(): number {
     for (const c of this.chunks) if (c.mesh.position.z >= 0 && c.mesh.position.z - CHUNK < 0) return c.plan.lakeSide
     return 1

@@ -8,11 +8,14 @@ const SILVER = '#dcd9ee'
 const CREAM = '#fdf4e6'
 const FRAME = '#8f9fe0'
 const SKIN = '#ffd2b8'
-const SLEEVE = '#ffe08a'
+const SLEEVE = '#6f86e8'
 const TAPE = '#2b2838'
 
 /** Centre of the handlebar in the rider's space. Everything on the bike hangs off this point. */
 export const BAR: V3 = [0, 1.0, -0.55]
+/** Height of the rider's eyes above the road: where the camera sits. */
+const EYE = 1.3
+const BELL_AT = new THREE.Vector3()
 
 function tube(points: V3[], radius: number, color: string, segments = 28): THREE.Mesh {
   const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)))
@@ -42,11 +45,15 @@ function buildFood(id: string): THREE.Mesh {
       b.add(GEO.cone, CREAM, [-0.04, 0, 0], [0.04, 0.04, 0.04], [0, 0, -Math.PI / 2])
       break
     case 'sipsit':
-      // A crinkled bag of crisps with one sticking out.
-      b.add(GEO.box, '#ffd97a', [0, 0, 0], [0.085, 0.11, 0.035], [0, 0, 0.08])
-      b.add(GEO.box, '#f0627e', [0, 0.005, 0.002], [0.087, 0.04, 0.037], [0, 0, 0.08])
-      b.add(GEO.box, '#f5c95a', [0, 0.06, 0], [0.09, 0.012, 0.02], [0, 0, 0.08])
-      b.add(GEO.cyl8, '#f6e2a0', [0.012, 0.085, 0], [0.055, 0.006, 0.045], [0.5, 0, 0.3])
+      // A tall tube of stacked crisps: red can, silver base, lid off, a few curved crisps on top.
+      b.add(GEO.cyl8, '#e2485f', [0, 0, 0], [0.062, 0.16, 0.062])
+      b.add(GEO.cyl8, '#dcd9ee', [0, -0.084, 0], [0.064, 0.01, 0.064])
+      b.add(GEO.cyl8, '#dcd9ee', [0, 0.081, 0], [0.065, 0.006, 0.065])
+      b.add(GEO.cyl8, '#ffd97a', [0, 0.012, 0], [0.0635, 0.05, 0.0635])
+      b.add(GEO.cyl8, '#fdf4e6', [0, 0.012, 0], [0.064, 0.024, 0.064])
+      b.add(GEO.cyl8, '#f6e2a0', [0, 0.088, 0], [0.052, 0.006, 0.044], [0.12, 0, 0])
+      b.add(GEO.cyl8, '#f3d68a', [0.004, 0.097, 0.002], [0.052, 0.006, 0.044], [0.3, 0.4, 0.1])
+      b.add(GEO.cyl8, '#f6e2a0', [0.012, 0.112, 0.004], [0.052, 0.006, 0.044], [0.75, 0.2, 0.35])
       break
     case 'energiajuoma':
       b.add(GEO.cyl8, '#7fd6c2', [0, 0, 0], [0.052, 0.125, 0.052])
@@ -75,17 +82,89 @@ function buildFood(id: string): THREE.Mesh {
       b.add(GEO.box, '#6fb1f0', [0, -0.015, 0], [0.062, 0.03, 0.062])
       break
     case 'roiskelappa':
-      b.add(GEO.prism, '#f3d08a', [0, 0, 0], [0.13, 0.014, 0.16])
-      b.add(GEO.prism, '#f0627e', [0, 0.009, 0.006], [0.105, 0.008, 0.13])
-      b.add(GEO.cyl8, '#ffe9a8', [0, 0.015, 0.02], [0.03, 0.006, 0.03])
-      b.add(GEO.cyl8, '#d9455f', [0.015, 0.016, -0.02], [0.022, 0.006, 0.022])
+      // A whole small pizza, 20 cm across: crust, sauce, cheese and a scatter of toppings.
+      b.add(GEO.cyl8, '#f3d08a', [0, 0, 0], [0.2, 0.014, 0.2])
+      b.add(GEO.cyl8, '#f0627e', [0, 0.006, 0], [0.172, 0.008, 0.172])
+      b.add(GEO.cyl8, '#ffe9a8', [0, 0.009, 0], [0.156, 0.006, 0.156])
+      for (let i = 0; i < 6; i++) {
+        const a = i * 1.05 + 0.3
+        const r = i % 2 ? 0.05 : 0.028
+        b.add(GEO.cyl8, '#d9455f', [Math.cos(a) * r, 0.014, Math.sin(a) * r], [0.03, 0.006, 0.03])
+      }
+      for (let i = 0; i < 5; i++) {
+        const a = i * 1.26 + 0.9
+        b.add(GEO.box, '#8ed3a1', [Math.cos(a) * 0.058, 0.014, Math.sin(a) * 0.058], [0.012, 0.005, 0.02], [0, a, 0])
+      }
       break
     default:
       b.add(GEO.ico1, '#7fd67f', [0, 0, 0], [0.06, 0.06, 0.06], [0, 0, 0], 0.1)
   }
   const mesh = b.build(sceneryMaterial)
   mesh.visible = false
+  if (id === 'vihreakuula') makeEpic(mesh)
   return mesh
+}
+
+function glowTexture(draw: (c: CanvasRenderingContext2D, size: number) => void): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 256
+  draw(canvas.getContext('2d')!, 256)
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.colorSpace = THREE.SRGBColorSpace
+  return texture
+}
+
+/** Vihreä kuula is no ordinary sweet: it glows from within, with a halo and slowly turning rays behind it. */
+function makeEpic(mesh: THREE.Mesh) {
+  mesh.material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, emissive: '#12a843', emissiveIntensity: 0.9 })
+  const sprite = (map: THREE.Texture, size: number, opacity: number) => {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity }))
+    s.scale.setScalar(size)
+    mesh.add(s)
+    return s
+  }
+  const halo = sprite(
+    glowTexture((c, n) => {
+      const g = c.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2)
+      g.addColorStop(0, 'rgba(210,255,190,1)')
+      g.addColorStop(0.3, 'rgba(110,255,140,0.55)')
+      g.addColorStop(1, 'rgba(60,255,120,0)')
+      c.fillStyle = g
+      c.fillRect(0, 0, n, n)
+    }),
+    0.2,
+    0.9,
+  )
+  const rayMap = glowTexture((c, n) => {
+    c.translate(n / 2, n / 2)
+    for (let i = 0; i < 14; i++) {
+      const long = i % 2 === 0
+      const reach = (n / 2) * (long ? 1 : 0.68)
+      const g = c.createLinearGradient(0, 0, reach, 0)
+      g.addColorStop(0, 'rgba(255,255,200,0.95)')
+      g.addColorStop(0.5, 'rgba(150,255,130,0.4)')
+      g.addColorStop(1, 'rgba(90,255,120,0)')
+      c.fillStyle = g
+      c.beginPath()
+      c.moveTo(0, 0)
+      c.lineTo(reach, -n * (long ? 0.035 : 0.022))
+      c.lineTo(reach, n * (long ? 0.035 : 0.022))
+      c.closePath()
+      c.fill()
+      c.rotate((Math.PI * 2) / 14)
+    }
+  })
+  const rays = sprite(rayMap, 0.4, 0.8)
+  const counter = sprite(rayMap, 0.3, 0.5)
+  // The rays turn and the glow breathes whenever the kuula is on screen.
+  rays.onBeforeRender = () => {
+    const t = performance.now() / 1000
+    rays.material.rotation = t * 0.35
+    counter.material.rotation = -t * 0.55
+    halo.scale.setScalar(0.2 + Math.sin(t * 2.4) * 0.025)
+    rays.scale.setScalar(0.4 + Math.sin(t * 1.7) * 0.03)
+  }
+  mesh.userData.extent = 0.24
 }
 
 /** A hand, gloved or bare, fingers pointing forward (-z), origin at the wrist. `side` is -1 left, 1 right. */
@@ -313,6 +392,8 @@ interface Model {
   /** Where the computer sits, and how far it is tipped towards the rider. */
   computer: V3
   tilt: number
+  /** The bell, on the bike that has one. */
+  bell?: THREE.Group
 }
 
 const CARBON = '#35304a'
@@ -422,9 +503,14 @@ function buildHybrid(): Model {
   }
   // Bell.
   g.add(part(GEO.cyl8, DARK, [0.135, 0.022, 0.012], [0.02, 0.02, 0.02]))
-  g.add(part(GEO.cyl8, '#ffd97a', [0.135, 0.04, 0.012], [0.05, 0.016, 0.05]))
-  g.add(part(GEO.ico, '#ffd97a', [0.135, 0.048, 0.012], [0.046, 0.026, 0.046]))
-  g.add(part(GEO.box, DARK, [0.162, 0.046, 0.012], [0.016, 0.008, 0.012]))
+  const bell = new THREE.Group()
+  bell.position.set(0.135, 0.04, 0.012)
+  bell.add(part(GEO.cyl8, '#ffd97a', [0, 0, 0], [0.05, 0.016, 0.05]))
+  bell.add(part(GEO.ico, '#ffd97a', [0, 0.008, 0], [0.046, 0.026, 0.046]))
+  const striker = part(GEO.box, DARK, [0.027, 0.006, 0], [0.016, 0.008, 0.012])
+  bell.add(striker)
+  bell.userData.striker = striker
+  g.add(bell)
 
   // Quill stem and steel frame.
   g.add(part(GEO.cyl8, SILVER, [0, 0, 0], [0.036, 0.06, 0.036], [0, 0, Math.PI / 2]))
@@ -449,7 +535,11 @@ function buildHybrid(): Model {
   g.add(part(GEO.cyl8, '#f5a487', [bx - 0.02, by + 0.07, bz], [0.11, 0.25, 0.11], [0, 0.15, Math.PI / 2]))
   g.add(part(GEO.box, CREAM, [bx - 0.06, by + 0.07, bz - 0.01], [0.02, 0.118, 0.118], [0, 0.15, 0]))
   for (const s of [-1, 1]) g.add(part(GEO.box, '#8a5a4a', [s * 0.09, -0.01, -0.062], [0.02, 0.06, 0.012], [-0.5, 0, 0]))
-  return { group: g, rest: GRIP, computer: [0, 0.06, -0.035], tilt: 0.7 }
+  // Computer mount: a clamp round the bar, a short stalk, and a cradle under the computer.
+  g.add(part(GEO.cyl8, DARK, [0, 0, 0], [0.044, 0.02, 0.044], [0, 0, Math.PI / 2]))
+  g.add(part(GEO.box, DARK, [0, 0.026, -0.016], [0.018, 0.05, 0.014], [-0.55, 0, 0]))
+  g.add(part(GEO.box, DARK, [0, 0.043, -0.031], [0.046, 0.008, 0.036], [0.7, 0, 0]))
+  return { group: g, rest: GRIP, computer: [0, 0.052, -0.035], tilt: 0.7, bell }
 }
 
 /** Lightweight randonneur: drop bar, clip-on aero bars, big roll bag. */
@@ -506,7 +596,8 @@ export class Cockpit {
   onBite?: (foodId: string) => void
 
   private bike = new THREE.Group()
-  private hands: { hand: THREE.Group; arm: THREE.Mesh; elbow: THREE.Vector3 }[] = []
+  private hands: { hand: THREE.Group; arm: THREE.Mesh; upper: THREE.Mesh; elbow: THREE.Vector3; shoulder: THREE.Vector3 }[] = []
+  private torso: THREE.Mesh[] = []
   private foods = new Map<string, THREE.Mesh>()
   private queue: string[] = []
   private eating: { id: string; t: number; bitten: boolean } | null = null
@@ -552,6 +643,7 @@ export class Cockpit {
     led.position.set(-0.145, 0.073, -0.02)
     led.scale.set(0.014, 0.006, 0.022)
     bike.add(led)
+    this.led = led
     this.beam = new THREE.SpotLight('#fff1cc', 0, 90, 0.42, 0.9, 1.25)
     this.beam.position.set(-0.145, 0.05, -0.1)
     this.beam.target.position.set(0.5, -1.0, -26)
@@ -605,9 +697,17 @@ export class Cockpit {
       hand.position.set(s * HOOD.pos[0], HOOD.pos[1], HOOD.pos[2])
       hand.rotation.set(HOOD.rot[0], s * HOOD.rot[1], s * HOOD.rot[2])
       const arm = new THREE.Mesh(GEO.taper, flat(SLEEVE))
-      bike.add(hand, arm)
-      this.hands.push({ hand, arm, elbow: new THREE.Vector3(s * 0.5, 0.0, 0.38) })
+      // The upper arm and shoulder are out of sight when looking ahead, and there when the head turns.
+      const upper = new THREE.Mesh(GEO.cyl, flat(SLEEVE))
+      const shoulder = new THREE.Vector3(s * 0.23, EYE - 0.24 - BAR[1], 0.16 - BAR[2])
+      const cap = part(GEO.ico1, SLEEVE, [shoulder.x, shoulder.y, shoulder.z], [0.17, 0.17, 0.17])
+      bike.add(hand, arm, upper, cap)
+      this.torso.push(upper, cap)
+      this.hands.push({ hand, arm, upper, elbow: new THREE.Vector3(s * 0.5, 0.0, 0.38), shoulder })
     }
+    const chest = part(GEO.box, SLEEVE, [0, EYE - 0.56 - BAR[1], 0.2 - BAR[2]], [0.46, 0.62, 0.26])
+    bike.add(chest)
+    this.torso.push(chest)
     // A little compact camera that appears in the left hand for snapshots.
     this.compact.add(part(GEO.box, '#3b3560', [0, 0, 0], [0.1, 0.062, 0.034]))
     this.compact.add(part(GEO.cyl8, '#8f8aa8', [0.015, 0, -0.024], [0.044, 0.02, 0.044], [Math.PI / 2, 0, 0]))
@@ -648,6 +748,7 @@ export class Cockpit {
     this.watch.visible = id === 'carbon'
     // A black jersey goes with the carbon bike.
     for (const { arm } of this.hands) arm.material = flat(id === 'carbon' ? '#2b2838' : SLEEVE)
+    for (const m of this.torso) m.material = flat(id === 'carbon' ? '#2b2838' : SLEEVE)
     const rest = this.model.rest
     this.hands.forEach(({ hand }, i) => {
       // The right hand finds its own way back if it is busy eating.
@@ -691,17 +792,53 @@ export class Cockpit {
   private poseArms() {
     const up = new THREE.Vector3(0, 1, 0)
     const dir = new THREE.Vector3()
-    for (const { hand, arm, elbow } of this.hands) {
+    for (const { hand, arm, upper, elbow, shoulder } of this.hands) {
       dir.copy(hand.position).sub(elbow)
       const len = dir.length() - 0.03
       arm.quaternion.setFromUnitVectors(up, dir.normalize())
       arm.position.copy(elbow).addScaledVector(dir, len / 2)
       arm.scale.set(0.125, len, 0.125)
+      dir.copy(elbow).sub(shoulder)
+      const reach = dir.length()
+      upper.quaternion.setFromUnitVectors(up, dir.normalize())
+      upper.position.copy(shoulder).addScaledVector(dir, reach / 2)
+      upper.scale.set(0.135, reach + 0.04, 0.135)
     }
   }
 
   /** `speed` in m/s, `effort` 0..1 (how hard the rider is pedalling), `night` 0..1. */
+  /** Seconds since the bell was last rung. */
+  private rung = 9
+
+  private led!: THREE.Mesh
+
+  /** True when a ray from the eye passes over the bell of the bike being ridden. */
+  bellUnder(ray: THREE.Ray): boolean {
+    const bell = this.model.bell
+    if (!bell) return false
+    return ray.distanceToPoint(bell.getWorldPosition(BELL_AT)) < 0.04
+  }
+
+  /** True when a ray from the eye passes over the front light and its switch. */
+  lightUnder(ray: THREE.Ray): boolean {
+    return ray.distanceToPoint(this.led.getWorldPosition(BELL_AT)) < 0.045
+  }
+
+  ringBell() {
+    this.rung = 0
+  }
+
   update(dt: number, speed: number, effort: number, night: number) {
+    const bell = this.model.bell
+    if (bell && this.rung < 1.2) {
+      // The striker flicks twice and the dome shivers as it rings out.
+      this.rung += dt
+      const flick = Math.max(0, 1 - this.rung / 0.09) + Math.max(0, 1 - Math.abs(this.rung - 0.2) / 0.09)
+      ;(bell.userData.striker as THREE.Mesh).position.x = 0.027 + Math.min(1, flick) * 0.012
+      const shiver = Math.max(0, 1 - this.rung / 1.2)
+      bell.rotation.set(Math.sin(this.rung * 95) * 0.12 * shiver, 0, Math.cos(this.rung * 83) * 0.12 * shiver)
+      bell.scale.setScalar(1 + shiver * 0.12)
+    }
     // Pedalling sway and a little road buzz.
     this.phase += dt * (2.2 + speed * 0.55)
     this.rig.rotation.z = Math.sin(this.phase) * (0.006 + 0.012 * effort)
@@ -758,4 +895,17 @@ export class Cockpit {
     }
     this.poseArms()
   }
+}
+
+/** The front end of a bike as the rider sees it, for showing the whole bike elsewhere. */
+export function bikeFront(id: BikeId): { group: THREE.Group; computer: V3; tilt: number } {
+  const { group, computer, tilt } = id === 'hybrid' ? buildHybrid() : id === 'carbon' ? buildCarbon() : buildRandonneur()
+  return { group, computer, tilt }
+}
+
+/** The model of a food as it looks in the rider's hand. */
+export function foodModel(id: string): THREE.Mesh {
+  const mesh = buildFood(id)
+  mesh.visible = true
+  return mesh
 }

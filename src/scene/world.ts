@@ -11,6 +11,8 @@ const SPEED_FEEL = 1.3
 const COCKPIT_LAYER = 1
 /** Motion blur starts at this speed and is at full strength 15 km/h above it. */
 const BLUR_FROM = 30
+/** How far the head turns when peeking to the side, radians. */
+const PEEK_ANGLE = 1.25
 
 /** Smears the picture outwards from the point the road disappears to, more towards the edges. */
 const blurMaterial = new THREE.ShaderMaterial({
@@ -46,6 +48,11 @@ export class World {
   private time = 0
   /** Whether the bike being ridden blurs the scenery at speed. Set by the game. */
   motionBlur = false
+  private picker = new THREE.Raycaster()
+  private pick = new THREE.Vector2()
+  /** Where the rider is looking: -1 is over the right shoulder, 1 over the left, 0 straight ahead. */
+  peek = 0
+  private look = 0
   private blur = 0
   private target = new THREE.WebGLRenderTarget(1, 1, { samples: 4 })
   private blurScene = new THREE.Scene()
@@ -59,11 +66,12 @@ export class World {
 
     this.cockpit = new Cockpit(foodIds)
     this.wildlife.biomeAt = (z) => this.road.biomeAt(z)
+    this.wildlife.groundAt = (x, z) => this.road.groundAt(x, z)
     this.scene.fog = this.atmosphere.fog
     this.scene.add(this.road.group, this.atmosphere.group, this.wildlife.group, this.cockpit.rig)
     this.cockpit.rig.add(this.camera)
     this.cockpit.rig.traverse((o) => {
-      if ((o as THREE.Mesh).isMesh || (o as THREE.Points).isPoints) o.layers.set(COCKPIT_LAYER)
+      if ((o as THREE.Mesh).isMesh || (o as THREE.Points).isPoints || (o as THREE.Sprite).isSprite) o.layers.set(COCKPIT_LAYER)
     })
     this.camera.layers.enable(COCKPIT_LAYER)
     // Lights only reach what shares a layer with the camera, so they need to be on both.
@@ -74,6 +82,8 @@ export class World {
     quad.frustumCulled = false
     this.blurScene.add(quad)
     this.camera.position.set(0, 1.3, 0)
+    // Turn first, then tilt, so looking to the side keeps the horizon level.
+    this.camera.rotation.order = 'YXZ'
     this.camera.rotation.x = -0.25
 
     this.resize()
@@ -97,6 +107,13 @@ export class World {
     blurMaterial.uniforms.centre.value.set(0.5, 0.5 + lift)
   }
 
+  /** Which thing on the handlebar is under this point of the view (x and y from -1 to 1), if any. */
+  touchAt(x: number, y: number): 'bell' | 'light' | null {
+    this.picker.setFromCamera(this.pick.set(x, y), this.camera)
+    if (this.cockpit.bellUnder(this.picker.ray)) return 'bell'
+    return this.cockpit.lightUnder(this.picker.ray) ? 'light' : null
+  }
+
   /** `speedKmh` is the rider's speed; `effort` is 0..1, how fresh the rider is. */
   update(dt: number, speedKmh: number, effort: number) {
     this.time += dt
@@ -114,11 +131,16 @@ export class World {
     this.wildlife.update(dt, scroll, speed, this.road.biome, this.atmosphere.night)
     this.cockpit.update(dt, speed, effort, this.atmosphere.night)
     this.camera.rotation.z = Math.sin(this.time * 0.9) * 0.004
+    this.look += (Math.max(-1, Math.min(1, this.peek)) - this.look) * Math.min(1, dt * 9)
+    this.camera.rotation.y = this.look * PEEK_ANGLE
+    // Looking sideways, the eyes come up off the bars a little.
+    this.camera.rotation.x = -0.25 + Math.abs(this.look) * 0.13
     // A plane passing low overhead shakes everything.
     const shake = Math.max(0, this.wildlife.rumble) ** 2
     this.camera.position.set(Math.sin(this.time * 61) * 0.012 * shake, 1.3 + Math.sin(this.time * 47) * 0.012 * shake, 0)
 
-    const wanted = this.motionBlur ? Math.min(1, Math.max(0, (speedKmh - BLUR_FROM) / 15)) : 0
+    // The blur streams away from straight ahead, which is not where a turned head is looking.
+    const wanted = this.motionBlur && Math.abs(this.look) < 0.05 ? Math.min(1, Math.max(0, (speedKmh - BLUR_FROM) / 15)) : 0
     this.blur += (wanted - this.blur) * Math.min(1, dt * 2)
     if (this.blur < 0.01) {
       this.renderer.render(this.scene, this.camera)

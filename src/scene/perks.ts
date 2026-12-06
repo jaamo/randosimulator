@@ -21,6 +21,8 @@ export interface PerkContext {
   shake: (amount: number) => void
   /** Dims the daylight, 0..1. Call every frame while it lasts. */
   darken: (amount: number) => void
+  /** Height of the ground at a point in the world: the land away from the road is not flat. */
+  ground: (x: number, z: number) => number
 }
 
 export interface Perk {

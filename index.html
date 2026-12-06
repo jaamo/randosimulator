@@ -33,55 +33,81 @@
             <span class="value" id="distance">0.00</span>
             <span class="unit">km</span>
           </div>
-          <div class="level">
-            <div class="level-head">
-              <strong id="level"></strong>
-              <span id="level-next"></span>
-            </div>
-            <div class="meter"><div id="level-fill"></div></div>
+          <div class="stat" title="Your position on the top list">
+            <span class="unit">#</span>
+            <span class="value" id="rank">–</span>
           </div>
+          <p id="dark-hint" class="dark-hint" hidden>🌙 It's dark! Switch the light on, or 10 km/h is all you get.</p>
         </div>
 
-        <div class="panel energy" id="energy-panel">
-          <span class="energy-label">Energy</span>
-          <div class="meter big"><div id="energy-fill"></div></div>
-          <span class="energy-value" id="energy-value">60 min</span>
-          <span class="boost" id="boost" hidden></span>
+        <div class="panel energy" id="energy-panel" tabindex="0">
+          <div class="energy-row">
+            <span class="energy-label">Energy</span>
+            <div class="meter big"><div id="energy-fill"></div></div>
+            <span class="energy-value" id="energy-value">60 min</span>
+            <span class="boost" id="boost" hidden></span>
+          </div>
+          <div class="energy-row next">
+            <span class="energy-label">Level</span>
+            <div class="meter"><div id="level-fill"></div></div>
+            <span class="energy-value" id="level-left"></span>
+          </div>
           <span class="energy-hint" id="energy-hint"></span>
+          <p class="level-tip" id="energy-tip" role="tooltip">Keep riding at top speed as long as you have energy left.</p>
+          <p class="level-tip" id="level-tip" role="tooltip"></p>
         </div>
 
         <nav class="actions">
-          <span class="chip" id="weather" title="Weather">☀️ Sunny</span>
           <button id="btn-top" title="Top list">🏆 <span class="label">Top list</span></button>
-          <button id="btn-photo" title="Take a photo (C)">📷</button>
-          <button id="btn-light" title="Bike light (L)">💡</button>
           <button id="btn-sound" title="Sound">🔊</button>
-          <button id="btn-restart" title="Restart the ride">↺</button>
           <button id="btn-account" title="Account">Sign in</button>
         </nav>
       </header>
+
+      <aside id="top-panel" class="panel top-panel" hidden>
+        <h3>Top 10</h3>
+        <ol></ol>
+      </aside>
 
       <div id="toasts"></div>
 
       <footer class="bottom">
         <button id="btn-drink" class="drink" hidden>
-          <span class="icon">🥤</span>
+          <span class="icon" id="drink-icon"></span>
           <span><strong>Energy drink!</strong><small id="drink-left"></small></span>
         </button>
         <div id="foods">
-          <button id="btn-food" class="food">
-            <span class="key">Space</span>
-            <span class="icon" id="food-icon"></span>
-            <span class="name" id="food-name"></span>
-            <span class="gain" id="food-gain"></span>
-            <span class="pips"><i></i><i></i><i></i></span>
-          </button>
-          <button id="btn-upgrade" class="upgrade" hidden>
-            <span class="icon">🚴</span>
-            <span><strong>New bike!</strong><small id="upgrade-name"></small></span>
-          </button>
+          <div class="labelled bike-info" id="bike-card" data-tip="Earn faster bikes by reaching distances.">
+            <span class="btn-label">Bike</span>
+            <button id="level" class="food info" aria-label="Your bikes">
+              <span class="icon" id="level-icon"></span>
+              <span class="name" id="level-name"></span>
+            </button>
+          </div>
+          <div class="labelled eat" data-tip="Keep eating to hold your top speed. On an empty tank you roll at 10 km/h.">
+            <span class="btn-label">Eat</span>
+            <button id="btn-food" class="food">
+              <span class="icon" id="food-icon"></span>
+              <span class="name" id="food-name"></span>
+            </button>
+          </div>
+          <div class="labelled next-info" data-tip="Keep riding to earn new, more powerful foods. Each one raises your top speed.">
+            <span class="btn-label">Next</span>
+            <button id="level-next" class="food info" aria-label="Food progress">
+              <span class="icon" id="next-icon"></span>
+              <span class="name" id="next-name"></span>
+            </button>
+          </div>
         </div>
       </footer>
+      <div class="labelled corner-left" data-tip="It is dark from 21:00 to 06:00. Without the light you can only do 10 km/h in the dark. The light switches itself off at 08:00 every morning, so switch it on again for each night.">
+        <span class="btn-label">Light</span>
+        <button id="btn-light" class="food light" aria-label="Bike light">
+          <span class="icon">💡</span>
+          <span class="name" id="light-state">On</span>
+        </button>
+      </div>
+      <button id="btn-photo" class="shutter" aria-label="Take a photo" data-tip="Remember to take a photo if you see something interesting. Like a dragon… Wait!??! Did you say dragon?!"><i></i><span class="btn-label">Take a photo</span></button>
     </div>
 
     <dialog id="dialog">

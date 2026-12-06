@@ -7,6 +7,11 @@
   --yellow: #ffd97a;
   --blue: #8f9fe0;
   --radius: 20px;
+  /* The row of buttons along the bottom: one height, one baseline. */
+  --btn: 76px;
+  /* Everything but the eat button is this much smaller. */
+  --btn-s: 62px;
+  --btn-bottom: calc(max(12px, env(safe-area-inset-bottom)) + 8px);
   font-family: ui-rounded, 'Nunito', 'Quicksand', 'Segoe UI', system-ui, sans-serif;
   color: var(--ink);
 }
@@ -70,7 +75,7 @@ body {
 
 .ride {
   display: grid;
-  grid-template-columns: auto auto;
+  grid-template-columns: auto auto auto;
   gap: 2px 22px;
   padding: 12px 18px 14px;
   min-width: 250px;
@@ -93,30 +98,6 @@ body {
   font-size: 13px;
   font-weight: 700;
   color: var(--ink-soft);
-}
-
-.level {
-  grid-column: 1 / -1;
-  margin-top: 4px;
-}
-
-.level-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 12px;
-  font-size: 13px;
-  margin-bottom: 5px;
-}
-
-.level-head > * {
-  white-space: nowrap;
-}
-
-.level-head span {
-  color: var(--ink-soft);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
 }
 
 .meter {
@@ -182,14 +163,9 @@ button:focus-visible {
   outline-offset: 2px;
 }
 
-#btn-light {
-  background: var(--yellow);
-}
-
-#btn-light.off {
-  background: var(--panel);
+#btn-light.off .icon {
   filter: grayscale(1);
-  opacity: 0.75;
+  opacity: 0.55;
 }
 
 button.primary {
@@ -275,14 +251,125 @@ button.primary:hover {
 }
 
 .energy {
-  display: flex;
+  /* One grid for both lines, so the two bars are exactly the same width. */
+  display: grid;
+  grid-template-columns: auto 1fr auto;
   align-items: center;
-  gap: 12px;
+  gap: 7px 12px;
   padding: 10px 18px;
   flex: 1 1 260px;
   max-width: 620px;
   font-weight: 800;
   position: relative;
+}
+
+.energy-row {
+  display: contents;
+}
+
+.energy-row .energy-value {
+  text-align: right;
+}
+
+/* The boost timer gets a line of its own between the two bars while it runs. */
+.energy .boost {
+  grid-column: 1 / -1;
+  justify-self: end;
+}
+
+/* What a button along the bottom is for, shown above it while the pointer is on it. */
+.labelled[data-tip]:not(.corner-left) {
+  position: relative;
+}
+
+.labelled[data-tip]:hover::after {
+  content: attr(data-tip);
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: 230px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: #3b3560;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: left;
+  box-shadow: 0 8px 22px rgba(30, 24, 60, 0.35);
+  pointer-events: none;
+  z-index: 30;
+}
+
+/* The shutter's opens to the left, above its label. */
+.shutter[data-tip]:hover::after {
+  content: attr(data-tip);
+  position: absolute;
+  bottom: calc(100% + 34px);
+  right: -2px;
+  width: 240px;
+  white-space: normal;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: #3b3560;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: left;
+  box-shadow: 0 8px 22px rgba(30, 24, 60, 0.35);
+  pointer-events: none;
+}
+
+/* In the corner it opens to the right, so it stays on the screen. */
+.corner-left[data-tip]:hover::after {
+  left: 0;
+  transform: none;
+  width: 260px;
+}
+
+/* Shown while the pointer is over the energy box, or after a tap on it: what the level bar means. */
+.level-tip {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 10px);
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: #3b3560;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.35;
+  box-shadow: 0 8px 22px rgba(30, 24, 60, 0.35);
+  z-index: 6;
+  display: none;
+  pointer-events: none;
+}
+
+.energy[data-tip='energy'] #energy-tip,
+.energy[data-tip='level'] #level-tip {
+  display: block;
+}
+
+.energy:focus {
+  outline: none;
+}
+
+/* The second line: how far it is to the next food or bike. */
+.energy-row.next {
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+.energy-row.next .energy-label {
+  font-size: 11px;
+}
+
+#level-fill {
+  background: var(--blue);
 }
 
 .energy-label {
@@ -314,6 +401,27 @@ button.primary:hover {
   animation: wobble 0.9s ease-in-out infinite;
 }
 
+.dark-hint {
+  grid-column: 1 / -1;
+  margin: 8px 0 0;
+  padding: 7px 10px;
+  border-radius: 12px;
+  background: #3b3560;
+  color: #ffe9a8;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.dark-hint[hidden] {
+  display: none;
+}
+
+#btn-light.wanted {
+  outline: 3px solid var(--yellow);
+  animation: pop 0.9s ease infinite;
+}
+
 .energy-hint {
   position: absolute;
   left: 0;
@@ -333,9 +441,9 @@ button.primary:hover {
 
 #foods {
   display: flex;
+  align-items: flex-end;
   gap: 8px;
   max-width: 100%;
-  overflow-x: auto;
   padding: 2px 4px 8px;
   scrollbar-width: none;
 }
@@ -348,43 +456,59 @@ button.primary:hover {
   position: relative;
   flex: 0 0 auto;
   width: 88px;
-  padding: 9px 4px 8px;
+  height: var(--btn);
+  padding: 6px;
   border-radius: 18px;
   flex-direction: column;
-  gap: 1px;
+  justify-content: center;
+  gap: 2px;
   overflow: hidden;
   box-shadow: 0 5px 0 rgba(59, 53, 96, 0.16);
 }
 
 .food .icon {
-  font-size: 28px;
+  font-size: 30px;
   line-height: 1.15;
 }
 
+/* Pictures of the 3D models, used as icons. */
+.icon img,
+img.icon {
+  display: block;
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.food-list img.icon {
+  width: 34px;
+  height: 34px;
+  margin: -4px auto;
+}
+
+.bike-timeline img.icon {
+  width: 46px;
+  height: 46px;
+  margin: -6px auto -4px;
+}
+
+.party-icon img {
+  width: 86%;
+  height: 86%;
+  object-fit: contain;
+}
+
 .food .name {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 800;
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.food .gain {
-  font-size: 11px;
-  font-weight: 700;
-  color: #3f9c88;
-}
-
-.food .key {
-  position: absolute;
-  top: 5px;
-  left: 8px;
-  font-size: 10px;
-  color: var(--ink-soft);
-}
-
 .food {
-  width: 132px;
+  width: 112px;
 }
 
 .food.full {
@@ -400,23 +524,6 @@ button.primary:hover {
 .food.fresh {
   animation: pop 0.9s ease infinite;
   outline: 3px solid var(--yellow);
-}
-
-.food .pips {
-  display: flex;
-  gap: 4px;
-  margin-top: 4px;
-}
-
-.food .pips i {
-  width: 22px;
-  height: 5px;
-  border-radius: 3px;
-  background: rgba(59, 53, 96, 0.16);
-}
-
-.food .pips i.on {
-  background: var(--mint);
 }
 
 .upgrade,
@@ -500,13 +607,304 @@ button.primary:hover {
   }
 }
 
+/* --- bike name and bike dialog --- */
+.bike-stage {
+  position: relative;
+  margin: 8px 0 12px;
+  border-radius: 18px;
+  background: radial-gradient(circle at 50% 35%, #fff 0%, #f1eaf8 70%, #e6dcf2 100%);
+  overflow: hidden;
+}
+
+.bike-view {
+  display: block;
+  width: 100%;
+  height: 200px;
+  cursor: grab;
+  touch-action: none;
+}
+
+.bike-view:active {
+  cursor: grabbing;
+}
+
+.bike-timeline {
+  display: flex;
+}
+
+dialog .bike-timeline button {
+  flex: 1 1 0;
+  min-width: 0;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-end;
+  gap: 3px;
+  padding: 8px 0 6px;
+  font-size: 12px;
+  line-height: 1.15;
+  text-align: center;
+  white-space: normal;
+  background: none;
+  box-shadow: none;
+  border-radius: 12px;
+  backdrop-filter: none;
+}
+
+dialog .bike-timeline button:hover {
+  background: #f6f1fa;
+}
+
+dialog .bike-timeline button.on {
+  background: #ebe6f7;
+}
+
+.bike-timeline .icon {
+  font-size: 20px;
+}
+
+.bike-timeline .name {
+  padding: 0 3px;
+}
+
+.bike-timeline .locked .name,
+.bike-timeline .locked small {
+  color: var(--ink-soft);
+}
+
+/* The track runs unbroken through all three buttons, with a notch where one bike ends. */
+.bike-timeline .track {
+  position: relative;
+  display: block;
+  height: 10px;
+  margin: 4px 0 2px;
+  background: rgba(59, 53, 96, 0.13);
+  border-right: 2px solid #fffafc;
+}
+
+.bike-timeline button:first-child .track {
+  border-radius: 99px 0 0 99px;
+}
+
+.bike-timeline button:last-child .track {
+  border-right: 0;
+  border-radius: 0 99px 99px 0;
+}
+
+.bike-timeline .track i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--blue);
+}
+
+.bike-timeline .track b {
+  position: absolute;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0 -8px;
+  border-radius: 50%;
+  background: var(--pink);
+  border: 3px solid #fff;
+  box-shadow: 0 2px 5px rgba(59, 53, 96, 0.35);
+}
+
+.bike-timeline small {
+  font-size: 10.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+dialog p.bike-lore {
+  margin: 14px 0 0;
+  font-style: italic;
+  font-size: 14px;
+  color: var(--ink);
+}
+
+dialog p.bike-status {
+  margin: 14px 0 8px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: #f6f1fa;
+  font-size: 14px;
+}
+
+dialog p.bike-status.now {
+  background: #ffeeb8;
+  color: var(--ink);
+}
+
+.bike-speed {
+  position: absolute;
+  top: 10px;
+  left: 14px;
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--ink-soft);
+  pointer-events: none;
+}
+
+.bike-speed strong {
+  font-size: 26px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.bike-stage.epic {
+  background: radial-gradient(circle at 50% 50%, #2d5a4a 0%, #2b2848 55%, #1c1a30 100%);
+}
+
+.food-stage .bike-view {
+  height: 170px;
+}
+
+dialog .meter > div {
+  height: 100%;
+  border-radius: 99px;
+  background: var(--blue);
+}
+
+.food-list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  max-height: 250px;
+  overflow-y: auto;
+}
+
+.food-list li {
+  display: grid;
+  grid-template-columns: 34px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  border: 2px solid transparent;
+}
+
+.food-list .icon {
+  font-size: 20px;
+  text-align: center;
+}
+
+.food-list small {
+  display: block;
+  color: var(--ink-soft);
+  font-size: 12px;
+}
+
+.food-list .km {
+  font-variant-numeric: tabular-nums;
+}
+
+.food-list li.now {
+  background: #ffeeb8;
+}
+
+.food-list li.locked {
+  opacity: 0.6;
+}
+
+.food-list li.on {
+  border-color: var(--blue);
+  opacity: 1;
+}
+
+dialog h2 small {
+  display: block;
+  font-size: 13px;
+  color: var(--ink-soft);
+  font-weight: 700;
+}
+
+/* --- standings in the corner --- */
+.top-panel {
+  position: fixed;
+  top: calc(max(12px, env(safe-area-inset-top)) + 52px);
+  right: max(12px, env(safe-area-inset-right));
+  width: 216px;
+  padding: 10px 10px 8px;
+  font-size: 12.5px;
+  font-weight: 700;
+  z-index: 5;
+}
+
+.top-panel[hidden] {
+  display: none;
+}
+
+.top-panel h3 {
+  margin: 0 4px 6px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ink-soft);
+}
+
+.top-panel ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.top-panel li {
+  display: grid;
+  grid-template-columns: 20px 1fr auto;
+  gap: 6px;
+  padding: 3px 6px;
+  border-radius: 9px;
+}
+
+.top-panel .rank {
+  color: var(--ink-soft);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.top-panel .who {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.top-panel .km {
+  font-variant-numeric: tabular-nums;
+}
+
+.top-panel li.me {
+  background: #ffeeb8;
+}
+
+/* The player's own line when they are below the ten: set apart from the list. */
+.top-panel li.below {
+  margin-top: 6px;
+  position: relative;
+}
+
+.top-panel li.below::before {
+  content: '';
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  top: -4px;
+  border-top: 2px dotted rgba(59, 53, 96, 0.25);
+}
+
+#btn-top.on {
+  background: var(--yellow);
+}
+
 /* --- dialog --- */
 dialog {
   border: 0;
   border-radius: 26px;
   padding: 26px 26px 22px;
   width: min(440px, calc(100vw - 28px));
-  max-height: min(640px, calc(100vh - 40px));
+  max-height: min(780px, calc(100vh - 40px));
   color: var(--ink);
   background: #fffafc;
   box-shadow: 0 10px 0 rgba(59, 53, 96, 0.15), 0 30px 80px rgba(59, 53, 96, 0.35);
@@ -644,12 +1042,7 @@ dialog input:focus {
   .stat .value {
     font-size: 25px;
   }
-  .level-head {
-    font-size: 11px;
-    gap: 8px;
-  }
-  .actions .label,
-  #weather {
+  .actions .label {
     display: none;
   }
   .top {
@@ -658,10 +1051,42 @@ dialog input:focus {
   #toasts {
     top: 36%;
   }
+  /* Stacked: speed and distance, then energy, then the menu, each as wide as the screen. */
+  .ride {
+    order: 1;
+    flex-basis: 100%;
+    grid-template-columns: 1fr 1fr auto;
+  }
   .energy {
-    order: 3;
+    order: 2;
     flex-basis: 100%;
     max-width: none;
+  }
+  .actions {
+    order: 3;
+    flex-basis: 100%;
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .actions button {
+    flex: 1 1 0;
+    min-width: 0;
+    padding-left: 0;
+    padding-right: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .actions #btn-account {
+    flex: 1.6 1 0;
+  }
+  .actions button {
+    justify-content: center;
+  }
+  /* The hint drops below the row of buttons that now sits under the energy bar. */
+  .energy-hint {
+    top: calc(100% + 62px);
   }
   button {
     padding: 9px 12px;
@@ -669,17 +1094,28 @@ dialog input:focus {
   .food {
     width: 120px;
   }
-  .food .key {
-    display: none;
-  }
+  /* On a phone the two cards sit in a row of their own above the eat button. */
   #foods {
-    align-self: stretch;
+    display: grid;
+    grid-template-columns: auto auto;
+    justify-content: center;
+    gap: 8px 10px;
+    overflow: visible;
+  }
+  #foods .eat {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+  .top-panel {
+    top: calc(max(12px, env(safe-area-inset-top)) + 196px);
+    width: 190px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .energy.bonked,
   .food.fresh,
+  #btn-light.wanted,
   .upgrade,
   .drink {
     animation: none;
@@ -699,6 +1135,25 @@ dialog input:focus {
   gap: 8px;
   font-size: 13px;
   font-weight: 700;
+}
+
+#debug.folded {
+  width: auto;
+  padding: 6px;
+  top: auto;
+  bottom: calc(var(--btn-bottom) + var(--btn-s) + 40px);
+  transform: none;
+}
+
+#debug.folded > :not(.fold) {
+  display: none;
+}
+
+#debug button.fold {
+  justify-content: space-between;
+  background: none;
+  box-shadow: none;
+  font-weight: 800;
 }
 
 #debug h3 {
@@ -869,10 +1324,126 @@ dialog input:focus {
   }
 }
 
+/* The shutter release, in the corner under the right thumb. */
+.shutter {
+  position: fixed;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: var(--btn-bottom);
+  overflow: visible;
+  width: var(--btn-s);
+  height: var(--btn-s);
+  padding: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.28);
+  border: 4px solid #fff;
+  box-shadow: 0 6px 18px rgba(30, 24, 60, 0.35), inset 0 0 0 2px rgba(59, 53, 96, 0.25);
+  backdrop-filter: blur(6px);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  z-index: 15;
+}
+
+.shutter i {
+  width: 43px;
+  height: 43px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: inset 0 -3px 0 rgba(59, 53, 96, 0.18);
+  transition: transform 0.08s ease, background 0.08s ease;
+}
+
+/* The small white labels over the eat and photo buttons. */
+.btn-label {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: #fff;
+  text-shadow: 0 1px 3px rgba(30, 24, 60, 0.75);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.labelled {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+
+.corner-left {
+  position: fixed;
+  left: max(16px, env(safe-area-inset-left));
+  bottom: var(--btn-bottom);
+  z-index: 15;
+}
+
+.food.light {
+  width: 72px;
+  height: var(--btn-s);
+  padding: 4px;
+  gap: 0;
+  border-radius: 15px;
+}
+
+.food.light .icon {
+  font-size: 24px;
+}
+
+.food.light .name {
+  font-size: 11px;
+}
+
+/* The cards either side of the eat button, like it but smaller: the bike on the left, what comes next on the right. */
+.food.info {
+  width: 92px;
+  height: var(--btn-s);
+  padding: 4px;
+  gap: 0;
+  border-radius: 15px;
+}
+
+.food.info .icon img {
+  width: 30px;
+  height: 30px;
+}
+
+/* Room for a two-word name on two lines. */
+.food.info .name {
+  font-size: 10.5px;
+  line-height: 1.08;
+  white-space: normal;
+  text-align: center;
+}
+
+.shutter .btn-label {
+  position: absolute;
+  bottom: calc(100% + 9px);
+  right: -2px;
+}
+
+.shutter:hover {
+  background: rgba(255, 255, 255, 0.42);
+}
+
+.shutter:active {
+  transform: none;
+  box-shadow: 0 6px 18px rgba(30, 24, 60, 0.35), inset 0 0 0 2px rgba(59, 53, 96, 0.25);
+}
+
+.shutter:hover i {
+  background: #fff4f7;
+}
+
+.shutter:active i {
+  transform: scale(0.82);
+  background: #f0627e;
+}
+
 #photo {
   position: fixed;
-  right: 16px;
-  bottom: 16px;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: calc(var(--btn-bottom) + var(--btn-s) + 30px);
   margin: 0;
   padding: 8px 8px 6px;
   width: min(280px, 42vw);
@@ -923,5 +1494,210 @@ dialog input:focus {
   #flash.on,
   #photo.pop {
     animation: none;
+  }
+}
+
+/* Dragging sideways on the scene looks around, so the browser must not scroll or zoom it. */
+#scene {
+  touch-action: none;
+}
+
+/* --- unlock celebration --- */
+#party {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 50% 42%, rgba(255, 217, 122, 0.35), rgba(59, 53, 96, 0.55) 70%);
+  cursor: pointer;
+}
+
+#party[hidden] {
+  display: none;
+}
+
+#party canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.party-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 20px;
+  text-align: center;
+  color: #fff;
+  max-width: 92vw;
+}
+
+.party-badge {
+  position: relative;
+  width: min(230px, 42vw);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  margin-bottom: 8px;
+}
+
+.party-rays {
+  position: absolute;
+  inset: -55%;
+  border-radius: 50%;
+  background: repeating-conic-gradient(rgba(255, 244, 190, 0.75) 0 9deg, transparent 9deg 22.5deg);
+  mask-image: radial-gradient(circle, #000 18%, transparent 68%);
+  -webkit-mask-image: radial-gradient(circle, #000 18%, transparent 68%);
+  animation: party-spin 14s linear infinite;
+}
+
+.party-icon {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  font-size: min(130px, 24vw);
+  line-height: 1;
+  background: #fffafc;
+  border: 8px solid var(--yellow);
+  border-radius: 50%;
+  box-shadow: 0 12px 0 rgba(59, 53, 96, 0.25), 0 0 70px rgba(255, 217, 122, 0.9);
+}
+
+.party-kicker {
+  font-size: clamp(18px, 4.6vw, 30px);
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--yellow);
+  text-shadow: 0 3px 0 rgba(59, 53, 96, 0.7);
+}
+
+.party-title {
+  font-size: clamp(44px, 12vw, 104px);
+  font-weight: 900;
+  line-height: 1;
+  text-shadow: 0 6px 0 #f0627e, 0 12px 0 rgba(59, 53, 96, 0.55);
+}
+
+.party-detail {
+  font-size: clamp(16px, 3.6vw, 24px);
+  font-weight: 800;
+  margin-top: 8px;
+  text-shadow: 0 2px 0 rgba(59, 53, 96, 0.6);
+}
+
+.party-go {
+  margin-top: 18px;
+  font-size: clamp(18px, 4.4vw, 26px);
+  font-weight: 900;
+  padding: 16px 34px;
+  background: var(--yellow);
+  box-shadow: 0 7px 0 rgba(59, 53, 96, 0.35);
+}
+
+.party-go:hover {
+  background: #ffe9a8;
+}
+
+.party-hint {
+  margin-top: 10px;
+  font-size: 12px;
+  font-weight: 700;
+  opacity: 0.85;
+  text-shadow: 0 1px 2px rgba(30, 24, 60, 0.7);
+}
+
+#party.in {
+  animation: party-fade 0.25s ease-out;
+}
+
+#party.in .party-badge {
+  animation: party-slam 0.7s cubic-bezier(0.2, 1.6, 0.4, 1) both, party-bob 1.6s ease-in-out 0.7s infinite;
+}
+
+#party.in .party-kicker {
+  animation: party-rise 0.4s ease-out 0.25s both, party-shake 0.5s ease-in-out 0.65s 3;
+}
+
+#party.in .party-title {
+  animation: party-slam 0.6s cubic-bezier(0.2, 1.6, 0.4, 1) 0.35s both;
+}
+
+#party.in .party-detail {
+  animation: party-rise 0.4s ease-out 0.6s both;
+}
+
+#party.in .party-go {
+  animation: party-rise 0.4s ease-out 0.8s both, party-pulse 1.1s ease-in-out 1.2s infinite;
+}
+
+#party.in .party-hint {
+  animation: party-rise 0.4s ease-out 1.3s both;
+}
+
+@keyframes party-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes party-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes party-slam {
+  0% {
+    opacity: 0;
+    transform: scale(3.2) rotate(-14deg);
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes party-bob {
+  50% {
+    transform: translateY(-10px) rotate(3deg) scale(1.04);
+  }
+}
+
+@keyframes party-rise {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+
+@keyframes party-shake {
+  25% {
+    transform: rotate(-3deg) scale(1.08);
+  }
+  75% {
+    transform: rotate(3deg) scale(1.08);
+  }
+}
+
+@keyframes party-pulse {
+  50% {
+    transform: scale(1.07);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #party.in,
+  #party.in * {
+    animation: none !important;
   }
 }

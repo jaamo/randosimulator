@@ -8,6 +8,7 @@ import {
   drinkOnOffer,
   eat,
   newRide,
+  setLight,
   updateDrink,
   upgradeBike,
   type DrinkState,
@@ -98,24 +99,30 @@ const rideOf = (user: UserRow): RideState => ({
   food: user.food,
   tank: user.tank,
   boost: user.boost,
+  light: Boolean(user.light),
+  tz: user.tz,
 })
 
 const drinkOf = (user: UserRow): DrinkState | null =>
   user.drink_day ? { day: user.drink_day, at: user.drink_at, state: user.drink_state as DrinkState['state'] } : null
 
-type Change = (ride: RideState, drink: DrinkState, now: number) => { ride?: RideState | null; drink?: DrinkState }
+type Body = Record<string, unknown>
+type Change = (ride: RideState, drink: DrinkState, now: number, body: Body) => { ride?: RideState | null; drink?: DrinkState }
 
 /**
  * Every request from a rider comes through here. The server alone moves the ride forward,
  * from the time that has passed since it last heard from the game, so nothing the browser
  * says about distance or energy is ever trusted. `change` applies what the rider just did.
  */
-async function touch(user: UserRow, change?: Change) {
+async function touch(user: UserRow, change?: Change, body: Body = {}) {
   const now = Date.now()
-  let ride = advance(rideOf(user), (now - user.updated_at) / 1000)
+  // The browser says which time zone the rider is in, so that night falls by their own clock.
+  // That is the one thing taken on trust; it is kept within the range of real time zones.
+  const tz = typeof body.tz === 'number' && isFinite(body.tz) ? Math.max(-720, Math.min(840, Math.round(body.tz))) : user.tz
+  let ride = advance({ ...rideOf(user), tz }, (now - user.updated_at) / 1000, now)
   let drink = updateDrink(drinkOf(user), now, user.updated_at)
   if (change) {
-    const result = change(ride, drink, now)
+    const result = change(ride, drink, now, body)
     ride = result.ride ?? ride
     drink = result.drink ?? drink
   }
@@ -135,7 +142,7 @@ async function touch(user: UserRow, change?: Change) {
 const action = (change?: Change) => async (c: Context) => {
   const user = await sessionUser(c)
   if (!user) return c.json({ error: 'Not signed in' }, 401)
-  return c.json(await touch(user, change))
+  return c.json(await touch(user, change, await readBody(c)))
 }
 
 export const app = new Hono().basePath('/api')
@@ -201,7 +208,9 @@ app.post(
   ),
 )
 
-app.post('/restart', action(() => ({ ride: newRide() })))
+app.post('/light', action((ride, _drink, _now, body) => ({ ride: setLight(ride, body.on === true) })))
+
+app.post('/restart', action((ride) => ({ ride: { ...newRide(), tz: ride.tz } })))
 
 app.get('/toplist', async (c) => {
   const me = await sessionUser(c)

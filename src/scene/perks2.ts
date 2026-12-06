@@ -1,18 +1,18 @@
 import * as THREE from 'three'
 import { GEO, part } from './lowpoly'
-import { crossing, drive, either, glow, near, off, PERKS, pick, puff, rnd, scenery, wheel, type Perk, type PerkContext } from './perks'
+import { crossing, drive, either, glow, near, off, pick, puff, rnd, scenery, wheel, type Perk, type PerkContext } from './perks'
 import { ROAD_HALF, ROAD_X, type Biome } from './road'
 import { bird, leg, PASS_X, person, speechBubble, tourBike, trot, type Actor, type Legged } from './wildlife'
 
 /** The second and third batches of rare sights. Same rules as perks.ts. */
 
-const COUNTRY: Biome[] = ['forest', 'lake', 'field', 'meadow']
-const EARTH: Biome[] = ['forest', 'lake', 'field', 'meadow', 'desert', 'suburb', 'city', 'ridge', 'bridge', 'snow', 'industrial', 'airport', 'swamp', 'wasteland']
-const ROADS: Biome[] = ['forest', 'lake', 'field', 'meadow', 'desert', 'suburb', 'city', 'snow', 'industrial', 'swamp']
-const TAU = Math.PI * 2
+export const COUNTRY: Biome[] = ['forest', 'lake', 'field', 'meadow']
+export const EARTH: Biome[] = ['forest', 'lake', 'field', 'meadow', 'desert', 'suburb', 'city', 'ridge', 'bridge', 'snow', 'industrial', 'airport', 'swamp', 'wasteland']
+export const ROADS: Biome[] = ['forest', 'lake', 'field', 'meadow', 'desert', 'suburb', 'city', 'snow', 'industrial', 'swamp']
+export const TAU = Math.PI * 2
 
 /** Something in the sky that stays put while the road moves, for `life` seconds. */
-function sky(kind: string, g: THREE.Group, life: number, tick: (dt: number, t: number) => void): Actor {
+export function sky(kind: string, g: THREE.Group, life: number, tick: (dt: number, t: number) => void): Actor {
   let t = 0
   return {
     kind,
@@ -26,7 +26,7 @@ function sky(kind: string, g: THREE.Group, life: number, tick: (dt: number, t: n
 }
 
 /** Something that travels along the road or beside it under its own power. `v` > 0 is towards the rider. */
-function mover(kind: string, g: THREE.Group, v: number, tick?: (dt: number, t: number) => void | boolean, loud = false): Actor {
+export function mover(kind: string, g: THREE.Group, v: number, tick?: (dt: number, t: number) => void | boolean, loud = false): Actor {
   let t = 0
   return {
     kind,
@@ -41,8 +41,8 @@ function mover(kind: string, g: THREE.Group, v: number, tick?: (dt: number, t: n
   }
 }
 
-const shine = (color: string) => new THREE.MeshBasicMaterial({ color, fog: false })
-const lit = (geo: THREE.BufferGeometry, color: string, x: number, y: number, z: number, s: number | [number, number, number]) => {
+export const shine = (color: string) => new THREE.MeshBasicMaterial({ color, fog: false })
+export const lit = (geo: THREE.BufferGeometry, color: string, x: number, y: number, z: number, s: number | [number, number, number]) => {
   const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color }))
   m.position.set(x, y, z)
   if (typeof s === 'number') m.scale.setScalar(s)
@@ -50,13 +50,13 @@ const lit = (geo: THREE.BufferGeometry, color: string, x: number, y: number, z: 
   return m
 }
 
-function armsDown(p: { arms: THREE.Group[] }) {
+export function armsDown(p: { arms: THREE.Group[] }) {
   p.arms[0].rotation.z = 2.9
   p.arms[1].rotation.z = -2.9
 }
 
 /** A simple four-legged animal, facing -z. */
-function beast(c: string, w: number, h: number, l: number, legH: number, o: { head?: [number, number, number]; neck?: number; legW?: number; headC?: string } = {}): Legged {
+export function beast(c: string, w: number, h: number, l: number, legH: number, o: { head?: [number, number, number]; neck?: number; legW?: number; headC?: string } = {}): Legged {
   const group = new THREE.Group()
   group.add(part(GEO.box, c, [0, legH + h / 2, 0], [w, h, l]))
   const nk = o.neck ?? 0
@@ -71,7 +71,7 @@ function beast(c: string, w: number, h: number, l: number, legH: number, o: { he
   return { group, legs, head }
 }
 
-function sign(text: string, x: number, y: number, z: number, scale = 1) {
+export function sign(text: string, x: number, y: number, z: number, scale = 1) {
   const b = speechBubble(text)
   b.sprite.position.set(x, y, z)
   b.sprite.scale.multiplyScalar(scale)
@@ -79,7 +79,7 @@ function sign(text: string, x: number, y: number, z: number, scale = 1) {
 }
 
 /** A rider on a bike, facing -z. */
-function cyclist(color: string): THREE.Group {
+export function cyclist(color: string): THREE.Group {
   const g = new THREE.Group()
   const bike = tourBike(pick(['#f0627e', '#3b3560', '#fdf4e6', '#7fd6c2']))
   bike.rotation.z = 0
@@ -93,7 +93,7 @@ function cyclist(color: string): THREE.Group {
   return g
 }
 
-function boxCar(color: string, len = 4.2): THREE.Group {
+export function boxCar(color: string, len = 4.2): THREE.Group {
   const g = new THREE.Group()
   g.add(part(GEO.box, color, [0, 0.62, 0], [1.8, 0.62, len]))
   g.add(part(GEO.box, '#dfe8ff', [0, 1.18, 0.15], [1.6, 0.52, len * 0.5]))
@@ -103,7 +103,7 @@ function boxCar(color: string, len = 4.2): THREE.Group {
 }
 
 /** Calls `fn` about every `every` seconds. */
-function pulse(every: number) {
+export function pulse(every: number) {
   let left = 0
   return (dt: number, fn: () => void) => {
     left -= dt
@@ -114,10 +114,10 @@ function pulse(every: number) {
   }
 }
 
-const P = (id: string, label: string, biomes: Biome[] | null, weight: number, make: (ctx: PerkContext) => Actor | Actor[], extra: Partial<Perk> = {}): Perk => ({ id, label, biomes, weight, make, ...extra })
-const dark = (env: { night: number }) => env.night > 0.55
+export const P = (id: string, label: string, biomes: Biome[] | null, weight: number, make: (ctx: PerkContext) => Actor | Actor[], extra: Partial<Perk> = {}): Perk => ({ id, label, biomes, weight, make, ...extra })
+export const dark = (env: { night: number }) => env.night > 0.55
 
-function balloon(): THREE.Group {
+export function balloon(): THREE.Group {
   const g = new THREE.Group()
   const a = pick(['#f0627e', '#ffd97a', '#7fd6c2', '#8f9fe0', '#f5a487'])
   const b = pick(['#fdf4e6', '#ffd97a', '#f08aa0'])
@@ -129,7 +129,7 @@ function balloon(): THREE.Group {
   return g
 }
 
-function canopy(color: string): THREE.Group {
+export function canopy(color: string): THREE.Group {
   const g = new THREE.Group()
   g.add(part(GEO.box, color, [0, 3.2, 0], [5, 0.3, 1.8]))
   for (const s of [-1, 1]) {
@@ -614,8 +614,10 @@ export const MORE_PERKS: Perk[] = [
       g.add(c.group)
       return c
     })
-    g.position.set(off(side, 20), 1.2, ctx.z - 20)
+    g.position.set(off(side, 20), 0, ctx.z - 20)
+    // Each camel walks on the dune under its own feet.
     return mover('camels', g, -1.4, (_dt, t) => list.forEach((c, i) => {
+      c.group.position.y = ctx.ground(g.position.x, g.position.z + c.group.position.z)
       trot(c, t * 3 + i, 0.4)
       c.head.rotation.x = Math.sin(t * 3 + i) * 0.08
     }))
@@ -1628,4 +1630,3 @@ export const MORE_PERKS: Perk[] = [
   }),
 ]
 
-export const ALL_PERKS: Perk[] = [...PERKS, ...MORE_PERKS]

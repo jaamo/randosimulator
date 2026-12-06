@@ -31,16 +31,20 @@ async function call<T>(path: string, body?: unknown): Promise<T> {
   return data as T
 }
 
+/** The browser's time zone, minutes ahead of UTC. The server needs it to know when it is night here. */
+export const timeZone = () => -new Date().getTimezoneOffset()
+
 export const api = {
   config: () => call<{ googleClientId: string; devLogin: boolean }>('/config'),
   me: () => call<{ user: User | null }>('/me'),
   google: (credential: string, guestDistance: number) => call<User>('/auth/google', { credential, guestDistance }),
   dev: (name: string, guestDistance: number) => call<User>('/auth/dev', { name, guestDistance }),
   logout: () => call<{ ok: true }>('/auth/logout', {}),
-  sync: () => call<User>('/sync', {}),
-  eat: () => call<User>('/eat', {}),
-  upgrade: () => call<User>('/upgrade', {}),
-  drink: () => call<User>('/drink', {}),
-  restart: () => call<User>('/restart', {}),
+  sync: () => call<User>('/sync', { tz: timeZone() }),
+  eat: () => call<User>('/eat', { tz: timeZone() }),
+  upgrade: () => call<User>('/upgrade', { tz: timeZone() }),
+  drink: () => call<User>('/drink', { tz: timeZone() }),
+  light: (on: boolean) => call<User>('/light', { on, tz: timeZone() }),
+  restart: () => call<User>('/restart', { tz: timeZone() }),
   toplist: () => call<{ riders: TopRider[]; myRank: number | null }>('/toplist'),
 }

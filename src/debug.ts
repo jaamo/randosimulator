@@ -1,4 +1,4 @@
-import { ALL_PERKS as PERKS } from './scene/perks2'
+import { ALL_PERKS as PERKS } from './scene/perks3'
 import { BIKES, FOODS } from '../shared/game'
 import type { Game } from './game'
 import { WEATHER, type WeatherKind } from './scene/atmosphere'
@@ -11,6 +11,20 @@ export function showDebugMenu(game: Game, world: World) {
   const panel = document.createElement('aside')
   panel.id = 'debug'
   panel.className = 'panel'
+
+  // The menu folds away to just this bar, and remembers it.
+  const fold = document.createElement('button')
+  fold.className = 'fold'
+  const setFolded = (folded: boolean) => {
+    panel.classList.toggle('folded', folded)
+    fold.textContent = folded ? '🐞 Debug ▸' : '🐞 Debug ▾'
+    fold.title = folded ? 'Show the debug menu' : 'Minimize the debug menu'
+    fold.setAttribute('aria-expanded', String(!folded))
+    localStorage.setItem('rando.debug.folded', folded ? '1' : '0')
+  }
+  fold.addEventListener('click', () => setFolded(!panel.classList.contains('folded')))
+  panel.append(fold)
+  setFolded(localStorage.getItem('rando.debug.folded') !== '0')
 
   const heading = (text: string) => {
     const h = document.createElement('h3')
@@ -25,7 +39,7 @@ export function showDebugMenu(game: Game, world: World) {
   }
 
   const paused = () => {
-    note.textContent = game.user ? 'Saving to your account is paused until you restart the ride or reload.' : 'Saving is paused until you restart the ride or reload.'
+    note.textContent = game.user ? 'Saving to your account is paused until you reload.' : 'Saving is paused until you reload.'
   }
 
   const select = (options: [string, string][], onPick: (value: string) => void) => {
@@ -51,10 +65,15 @@ export function showDebugMenu(game: Game, world: World) {
   heading('Ride')
   panel.append(
     button('🪫 Empty the tank', () => (game.debug({ tank: 0 }), paused())),
-    button('⏩ 1 km before the next unlock', () => {
+    button('⏩ 100 m before the next unlock', () => {
       const b = game.bike
       const next = b.unlocks[game.foodLevel + 1] ?? b.upgradeKm
-      if (next !== null) game.debug({ bikeKm: next - 1 })
+      if (next !== null) game.debug({ bikeKm: next - 0.1 })
+      paused()
+    }),
+    button('🚲 100 m before the next bike', () => {
+      const need = game.bike.upgradeKm
+      if (need !== null) game.debug({ bikeKm: need - 0.1 })
       paused()
     }),
     button('🥤 Offer an energy drink', () => (game.offerDrink(), paused())),
@@ -92,7 +111,7 @@ export function showDebugMenu(game: Game, world: World) {
 
   // --- rare sights ---
   heading('Rare sights')
-  const NIGHT = ['aurora', 'meteors', 'wisps', 'fireworks']
+  const NIGHT = ['aurora', 'meteors', 'wisps', 'fireworks', 'comet', 'harvestmoon', 'owl', 'bats', 'juhannus', 'ghostrider', 'hedgehogs']
   /** Shows a sight now, first moving the road somewhere it belongs if need be. */
   const trigger = (id: string) => {
     const perk = PERKS.find((p) => p.id === id)
@@ -147,11 +166,13 @@ export function showDebugMenu(game: Game, world: World) {
   }
   const clockButton = button('🕒 Real time', () => {
     world.atmosphere.holdTime(null)
+    game.holdHour(null)
     clock.value = String(world.atmosphere.hour)
     showTime(false)
   })
   clock.addEventListener('input', () => {
     world.atmosphere.holdTime(Number(clock.value))
+    game.holdHour(Number(clock.value))
     showTime(true)
   })
   clock.value = String(world.atmosphere.hour)

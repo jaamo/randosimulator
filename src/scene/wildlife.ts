@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { GEO, part } from './lowpoly'
 import type { Perk } from './perks'
-import { ALL_PERKS as PERKS } from './perks2'
+import { ALL_PERKS as PERKS } from './perks3'
 import { ROAD_HALF, ROAD_X, RUNWAY, type Biome } from './road'
 
 /** Something that shares the road for a while: an animal or a car. */
@@ -397,6 +397,8 @@ export class Wildlife {
   private inAirport = false
   /** Biome at `z` metres along the road; set by the world. Lets a sight check there is room for it. */
   biomeAt: (z: number) => Biome = () => 'forest'
+  /** Height of the ground at a point; the world supplies it. */
+  groundAt: (x: number, z: number) => number = () => 0
   /** Plays a named sound effect, optionally with a volume 0..1. */
   onSound?: (name: string, volume?: number) => void
   /** 0..1: how much a passing wonder (an eclipse) dims the day. */
@@ -871,7 +873,7 @@ export class Wildlife {
       this.nextPerk = 20
       return
     }
-    const made = p.make({ speed: riderSpeed, biome, side: this.runwaySide, night, z, sound: (name, volume) => this.onSound?.(name, volume), shake: (v) => (this.rumble = Math.max(this.rumble, v)), darken: (v) => (this.darken = Math.max(this.darken, v)) })
+    const made = p.make({ speed: riderSpeed, biome, side: this.runwaySide, night, z, sound: (name, volume) => this.onSound?.(name, volume), shake: (v) => (this.rumble = Math.max(this.rumble, v)), darken: (v) => (this.darken = Math.max(this.darken, v)), ground: (x, z) => this.groundAt(x, z) })
     for (const actor of Array.isArray(made) ? made : [made]) this.add(actor)
   }
 

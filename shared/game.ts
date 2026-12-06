@@ -68,7 +68,7 @@ export interface Bike {
 export const BIKES: Bike[] = [
   {
     id: 'hybrid',
-    name: 'Steel hybrid',
+    name: 'Helekama Polkuri',
     icon: '🚲',
     speeds: speeds(15, 20),
     unlocks: [0, 15, 40, 80, 150, 250, 450, 750, 1200, 2000],
@@ -76,7 +76,7 @@ export const BIKES: Bike[] = [
   },
   {
     id: 'randonneur',
-    name: 'Lightweight randonneur',
+    name: 'Kynion Grvel',
     icon: '🚴',
     speeds: speeds(20, 28),
     unlocks: [0, 20, 60, 125, 250, 500, 900, 1750, 3300, 6250],
@@ -84,7 +84,7 @@ export const BIKES: Bike[] = [
   },
   {
     id: 'carbon',
-    name: 'Carbon bike',
+    name: 'Superfast Carbon',
     icon: '🚀',
     speeds: speeds(28, 40),
     unlocks: [0, 30, 85, 200, 450, 950, 2000, 4200, 8800, 18500],
@@ -105,10 +105,55 @@ export interface RideState {
   tank: number
   /** Seconds of energy drink boost left. */
   boost: number
+  /** The front light is switched on. It goes off by itself at 8 in the morning. */
+  light: boolean
+  /** The rider's time zone, minutes ahead of UTC: night falls by the rider's own clock. */
+  tz: number
 }
 
 export function newRide(): RideState {
-  return { distance: 0, bike: 0, bikeKm: 0, food: 0, tank: TANK_SECONDS, boost: 0 }
+  return { distance: 0, bike: 0, bikeKm: 0, food: 0, tank: TANK_SECONDS, boost: 0, light: false, tz: 0 }
+}
+
+// --- night and the light ---
+
+/** It is dark from this hour in the evening until DARK_UNTIL in the morning, by the rider's clock. */
+export const DARK_FROM = 21
+export const DARK_UNTIL = 6
+/** The light switches itself off at this hour every morning. */
+export const LIGHT_OFF_HOUR = 8
+/** Top speed in the dark without a light, km/h. */
+export const DARK_SPEED = 10
+
+const HOUR_MS = 3_600_000
+const DAY_MS = 24 * HOUR_MS
+
+/** Hour of the day on the rider's own clock, 0..24, at time `at` (ms). */
+export function localHour(at: number, tz: number): number {
+  const ms = (((at + tz * 60_000) % DAY_MS) + DAY_MS) % DAY_MS
+  return ms / HOUR_MS
+}
+
+export function isDark(at: number, tz: number): boolean {
+  const h = localHour(at, tz)
+  return h >= DARK_FROM || h < DARK_UNTIL
+}
+
+/** Riding blind: it is dark and the light is off, so the speed is capped. */
+export function inTheDark(ride: RideState, at: number): boolean {
+  return !ride.light && isDark(at, ride.tz)
+}
+
+/** Seconds from `at` until the rider's clock next shows `hour`; a full day when it shows it right now. */
+function secondsUntilHour(at: number, tz: number, hour: number): number {
+  const h = localHour(at, tz)
+  const ahead = (((hour - h) % 24) + 24) % 24
+  return (ahead < 1e-9 ? 24 : ahead) * 3600
+}
+
+/** Switches the light. Null when it is already that way. */
+export function setLight(ride: RideState, on: boolean): RideState | null {
+  return ride.light === on ? null : { ...ride, light: on }
 }
 
 /** Index of the best food unlocked on this bike so far. */
@@ -124,28 +169,45 @@ export function foodSpeed(bike: number, food: number): number {
   return BIKES[bike].speeds[food]
 }
 
-export function currentSpeed(ride: RideState): number {
-  return (ride.tank > 0 ? foodSpeed(ride.bike, ride.food) : BONK_SPEED) * (ride.boost > 0 ? BOOST_FACTOR : 1)
+/** Speed at time `at` (ms): the food's speed or bonk speed, boosted or not, and capped when riding blind. */
+export function currentSpeed(ride: RideState, at: number): number {
+  const speed = (ride.tank > 0 ? foodSpeed(ride.bike, ride.food) : BONK_SPEED) * (ride.boost > 0 ? BOOST_FACTOR : 1)
+  return inTheDark(ride, at) ? Math.min(speed, DARK_SPEED) : speed
 }
 
 /**
- * Moves the ride forward by `seconds`, however long that is: at the food's speed
- * while the tank lasts and at bonk speed afterwards, half as fast again while boosted.
+ * Moves the ride forward by the `seconds` that end at time `now` (ms), however long that is: at
+ * the food's speed while the tank lasts and at bonk speed afterwards, half as fast again while
+ * boosted, and no faster than DARK_SPEED through any dark hours ridden without a light. The light
+ * goes off whenever the rider's clock passes LIGHT_OFF_HOUR.
  */
-export function advance(ride: RideState, seconds: number): RideState {
-  let { distance, bikeKm, tank, boost } = ride
+export function advance(ride: RideState, seconds: number, now: number): RideState {
+  let { distance, bikeKm, tank, boost, light } = ride
   let left = Math.max(0, seconds)
-  for (let guard = 0; left > 1e-9 && guard < 8; guard++) {
-    const speed = currentSpeed({ ...ride, tank, boost })
-    const step = Math.min(left, tank > 0 ? tank : Infinity, boost > 0 ? boost : Infinity)
+  // Each pass runs to the next thing that changes the speed: three clock times a day, plus the
+  // tank and the boost running out once each.
+  for (let guard = 0; left > 1e-9 && guard < 100_000; guard++) {
+    const at = now - left * 1000
+    const state = { ...ride, tank, boost, light }
+    const speed = currentSpeed(state, at)
+    const lightsOut = secondsUntilHour(at, ride.tz, LIGHT_OFF_HOUR)
+    const step = Math.min(
+      left,
+      tank > 0 ? tank : Infinity,
+      boost > 0 ? boost : Infinity,
+      lightsOut,
+      secondsUntilHour(at, ride.tz, DARK_FROM),
+      secondsUntilHour(at, ride.tz, DARK_UNTIL),
+    )
     const km = (speed * step) / 3600
     distance += km
     bikeKm += km
     tank = tank - step < 1e-6 ? 0 : tank - step
     boost = boost - step < 1e-6 ? 0 : boost - step
+    if (lightsOut - step < 1e-6) light = false
     left -= step
   }
-  return { ...ride, distance, bikeKm, tank, boost }
+  return { ...ride, distance, bikeKm, tank, boost, light }
 }
 
 /**

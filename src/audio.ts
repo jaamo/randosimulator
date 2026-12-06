@@ -187,6 +187,16 @@ export class Sound {
       case 'screech': o(2400, 0.6, 0.05, 'sawtooth', 1500); break
       case 'whoosh': n(1.6, 0.5, 900); break
       case 'cheers': n(1.5, 0.25, 1600); for (let i = 0; i < 5; i++) o(500 + Math.random() * 400, 0.3, 0.03, 'triangle', 700, i * 0.15); break
+      case 'crane': o(620, 0.35, 0.05, 'sawtooth', 820); o(830, 0.3, 0.04, 'sawtooth', 640, 0.4); break
+      case 'ahooga': o(330, 0.25, 0.1, 'sawtooth', 520); o(520, 0.5, 0.1, 'sawtooth', 300, 0.25); break
+      case 'snap': n(0.03, 0.4, 3500); n(0.04, 0.25, 1500, 0.06); break
+      case 'snore': n(1.1, 0.25, 220); o(90, 1.1, 0.06, 'sawtooth', 70); o(900, 0.7, 0.015, 'sine', 600, 1.5); break
+      case 'hoot': o(360, 0.35, 0.09, 'sine', 330); o(340, 0.2, 0.08, 'sine', 320, 0.5); o(340, 0.6, 0.09, 'sine', 300, 0.8); break
+      case 'squeak': o(3200, 0.07, 0.03, 'sine', 4200); o(3600, 0.06, 0.025, 'sine', 2800, 0.09); break
+      case 'hiss': n(0.9, 0.3, 6000); break
+      case 'eerie': o(440, 4, 0.03, 'sine', 415); o(660, 4, 0.02, 'sine', 700); o(220, 4, 0.03, 'triangle', 233); break
+      case 'alphorn': for (let i = 0; i < 4; i++) o([131, 196, 262, 196][i], 1.1, 0.09, 'triangle', undefined, i * 1.0); break
+      case 'woof': o(240, 0.14, 0.14, 'sawtooth', 130); n(0.1, 0.3, 500); o(230, 0.14, 0.12, 'sawtooth', 120, 0.3); n(0.1, 0.25, 500, 0.3); break
       case 'launch': n(14, 0.8, 90, 0.5); n(12, 0.4, 300, 0.8); break
     }
   }
@@ -197,6 +207,16 @@ export class Sound {
     this.burst(3.5, 0.55, 90, delay)
     this.burst(2.2, 0.35, 160, delay + 0.25)
     this.burst(4, 0.3, 60, delay + 0.9)
+  }
+
+  /** The bike bell: ring-ring. */
+  bell() {
+    for (const at of [0, 0.2]) {
+      this.tone(2090, 0.9, 0.11, 'sine', undefined, at)
+      this.tone(3140, 0.6, 0.06, 'sine', undefined, at)
+      this.tone(4710, 0.3, 0.03, 'triangle', undefined, at)
+      this.burst(0.012, 0.18, 6000, at)
+    }
   }
 
   /** The camera: a click, and the mirror coming back. */
@@ -215,6 +235,16 @@ export class Sound {
   /** An energy drink has appeared: bright and insistent, so it is noticed from another tab. */
   drinkAlert() {
     for (let r = 0; r < 3; r++) [880, 1175, 1568].forEach((f, i) => this.tone(f, 0.16, 0.14, 'square', undefined, r * 0.55 + i * 0.09))
+  }
+
+  /** Something big unlocked: a run up the scale, a held chord, and the pop of the confetti. */
+  fanfare() {
+    ;[523, 659, 784, 1047, 1319].forEach((f, i) => this.tone(f, 0.22, 0.13, 'triangle', undefined, i * 0.09))
+    ;[523, 659, 784, 1047, 1568].forEach((f) => this.tone(f, 1.3, 0.07, 'sawtooth', undefined, 0.5))
+    this.tone(131, 1.2, 0.16, 'triangle', undefined, 0.5)
+    this.burst(0.25, 0.5, 2600)
+    this.burst(0.9, 0.22, 6500, 0.05)
+    for (let i = 0; i < 6; i++) this.burst(0.05, 0.25, 3000 + Math.random() * 3000, 0.6 + i * 0.13)
   }
 
   levelUp() {

@@ -14,6 +14,10 @@ export interface UserRow {
   food: number
   tank: number
   boost: number
+  /** 1 while the front light is on. */
+  light: number
+  /** The rider's time zone, minutes ahead of UTC. */
+  tz: number
   drink_day: string
   drink_at: number
   drink_state: string
@@ -48,6 +52,8 @@ export function db(): Promise<Client> {
         food INTEGER NOT NULL DEFAULT 0,
         tank REAL NOT NULL DEFAULT 3600,
         boost REAL NOT NULL DEFAULT 0,
+        light INTEGER NOT NULL DEFAULT 0,
+        tz INTEGER NOT NULL DEFAULT 0,
         drink_day TEXT NOT NULL DEFAULT '',
         drink_at INTEGER NOT NULL DEFAULT 0,
         drink_state TEXT NOT NULL DEFAULT '',
@@ -72,6 +78,11 @@ export function db(): Promise<Client> {
       }
       await client.execute({ sql: 'UPDATE users SET distance = 0, best_distance = 0, updated_at = ?', args: [Date.now()] })
     }
+    // Databases from before the night rule: every light starts switched off.
+    if (!columns.includes('light')) {
+      await client.execute('ALTER TABLE users ADD COLUMN light INTEGER NOT NULL DEFAULT 0')
+      await client.execute('ALTER TABLE users ADD COLUMN tz INTEGER NOT NULL DEFAULT 0')
+    }
     await client.execute('CREATE INDEX IF NOT EXISTS users_best ON users (best_distance DESC)')
     return client
   })()
@@ -86,11 +97,11 @@ export async function getUser(id: string): Promise<UserRow | undefined> {
 
 export async function saveRide(id: string, ride: RideState, drink: DrinkState, now: number) {
   await (await db()).execute({
-    sql: `UPDATE users SET distance = ?, bike = ?, bike_km = ?, food = ?, tank = ?, boost = ?,
+    sql: `UPDATE users SET distance = ?, bike = ?, bike_km = ?, food = ?, tank = ?, boost = ?, light = ?, tz = ?,
           drink_day = ?, drink_at = ?, drink_state = ?, updated_at = ?,
           best_distance = MAX(best_distance, ?) WHERE id = ?`,
     args: [
-      ride.distance, ride.bike, ride.bikeKm, ride.food, ride.tank, ride.boost,
+      ride.distance, ride.bike, ride.bikeKm, ride.food, ride.tank, ride.boost, ride.light ? 1 : 0, ride.tz,
       drink.day, drink.at, drink.state, now, ride.distance, id,
     ],
   })
