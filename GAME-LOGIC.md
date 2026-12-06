@@ -22,16 +22,16 @@ game. Progress never changes how often you eat. It only changes how fast the bik
 
 There are ten foods, in this order:
 
-1. 💧 Vesi
-2. 🍌 Banaani
-3. 🍬 Karkki
-4. 🥔 Sipsit
+1. 💧 Water
+2. 🍌 Banana
+3. 🍬 Candy
+4. 🥔 Crisps
 5. 🥥 Bounty
 6. 🥜 Snickers
 7. 🍫 Tupla
-8. 🥛 Vaniljakastike
-9. 🍕 Roiskeläppä
-10. 🟢 Vihreä kuula
+8. 🥛 Vanilla custard
+9. 🍕 Pizza
+10. 🟢 Green jelly ball
 
 - **Only one food is on offer at a time:** the best one unlocked on the current bike. When the next
   food unlocks it replaces the previous one.
@@ -65,9 +65,9 @@ There are ten foods, in this order:
 - A new bike is offered once you have ridden enough kilometres on the current one: **3,000 km** on
   the steel hybrid, **9,000 km** on the randonneur. By then all ten foods are unlocked.
 - The upgrade is a button; nothing happens until you press it.
-- On a new bike the **food ladder starts over** from Vesi, with a full tank, and the bike's
+- On a new bike the **food ladder starts over** from Water, with a full tank, and the bike's
   kilometre counter starts at zero.
-- A new bike on Vesi is exactly as fast as the old bike on Vihreä kuula. The bike itself gives no
+- A new bike on Water is exactly as fast as the old bike on Green jelly ball. The bike itself gives no
   speed; it gives a new, faster ladder.
 - After the last food on the carbon bike there is nothing more to unlock. The ride goes on at
   40 km/h for as long as you keep eating.
@@ -79,16 +79,16 @@ bike are rewarded with bigger leaps.
 
 | Food | Steel hybrid | Randonneur | Carbon |
 | --- | --- | --- | --- |
-| 1 Vesi | 15.0 | 20.0 | 28.0 |
-| 2 Banaani | 15.3 | 20.4 | 28.7 |
-| 3 Karkki | 15.6 | 21.0 | 29.5 |
-| 4 Sipsit | 16.0 | 21.7 | 30.5 |
+| 1 Water | 15.0 | 20.0 | 28.0 |
+| 2 Banana | 15.3 | 20.4 | 28.7 |
+| 3 Candy | 15.6 | 21.0 | 29.5 |
+| 4 Crisps | 16.0 | 21.7 | 30.5 |
 | 5 Bounty | 16.5 | 22.4 | 31.7 |
 | 6 Snickers | 17.1 | 23.3 | 33.0 |
 | 7 Tupla | 17.7 | 24.3 | 34.5 |
-| 8 Vaniljakastike | 18.4 | 25.4 | 36.2 |
-| 9 Roiskeläppä | 19.2 | 26.7 | 38.0 |
-| 10 Vihreä kuula | 20.0 | 28.0 | 40.0 |
+| 8 Vanilla custard | 18.4 | 25.4 | 36.2 |
+| 9 Pizza | 19.2 | 26.7 | 38.0 |
+| 10 Green jelly ball | 20.0 | 28.0 | 40.0 |
 
 Formula: step *k* (1 to 9) has weight 1 + (k − 1) / 4, and the bike's range is shared out in
 proportion to the weights, rounded to 0.1 km/h.
@@ -97,15 +97,15 @@ proportion to the weights, rounded to 0.1 km/h.
 
 | Unlocks | Steel hybrid | Randonneur | Carbon |
 | --- | --- | --- | --- |
-| Banaani | 15 | 20 | 30 |
-| Karkki | 40 | 60 | 85 |
-| Sipsit | 80 | 125 | 200 |
+| Banana | 15 | 20 | 30 |
+| Candy | 40 | 60 | 85 |
+| Crisps | 80 | 125 | 200 |
 | Bounty | 150 | 250 | 450 |
 | Snickers | 250 | 500 | 950 |
 | Tupla | 450 | 900 | 2,000 |
-| Vaniljakastike | 750 | 1,750 | 4,200 |
-| Roiskeläppä | 1,200 | 3,300 | 8,800 |
-| Vihreä kuula | 2,000 | 6,250 | 18,500 |
+| Vanilla custard | 750 | 1,750 | 4,200 |
+| Pizza | 1,200 | 3,300 | 8,800 |
+| Green jelly ball | 2,000 | 6,250 | 18,500 |
 | **Next bike** | **3,000** | **9,000** | none |
 
 How the distances were chosen: the first unlock on every bike is one hour of fed riding, and each
@@ -150,6 +150,9 @@ announced and comes up a few hundred metres ahead.
 
 The airport is the last thing to open: the road runs between the terminal and the runway, and
 airliners come in to land right over the rider's head.
+
+**Finnish flags** fly in the yards of houses and cottages: at every lakeside cottage and farm
+cottage, and in about one suburban front garden in seven.
 
 Total distance carries over from bike to bike, so a new bike keeps its scenery. Scenery is only for show: it changes nothing about speed or energy.
 
@@ -422,7 +425,7 @@ pass beside the road.
 - **For now the panel shows made-up riders**, not the real list (`src/toppanel.ts`). The real list
   from the server is not shown anywhere at the moment.
 - There is no restart button in the game. The server still has a restart action (back to 0 km on
-  the Helekama Polkuri with Vesi, longest ride kept), but nothing in the HUD calls it.
+  the Helekama Polkuri with Water, longest ride kept), but nothing in the HUD calls it.
 
 ## Who decides
 

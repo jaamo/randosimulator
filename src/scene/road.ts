@@ -123,6 +123,51 @@ function heightAt(plan: Plan, col: number, g: number): number {
 /** Something in a chunk that moves on its own. Called every frame with the time and frame length in seconds. */
 type Animate = (time: number, dt: number) => void
 
+let flagMaterial: THREE.MeshLambertMaterial | undefined
+/** White with a blue Nordic cross, 18 units by 11: bars 3 wide, the upright one 5 in from the hoist. */
+function finnishFlagMaterial(): THREE.MeshLambertMaterial {
+  if (flagMaterial) return flagMaterial
+  const canvas = document.createElement('canvas')
+  canvas.width = 180
+  canvas.height = 110
+  const c = canvas.getContext('2d')!
+  c.fillStyle = '#ffffff'
+  c.fillRect(0, 0, 180, 110)
+  c.fillStyle = '#18447e'
+  c.fillRect(50, 0, 30, 110)
+  c.fillRect(0, 40, 180, 30)
+  const map = new THREE.CanvasTexture(canvas)
+  map.colorSpace = THREE.SRGBColorSpace
+  return (flagMaterial = new THREE.MeshLambertMaterial({ map, side: THREE.DoubleSide }))
+}
+
+/** A flagpole with the Finnish flag flying from it. `away` is -1 or 1: which way the flag streams. */
+function flagpole(away: number): { group: THREE.Group; animate: Animate } {
+  const group = new THREE.Group()
+  const HEIGHT = 6
+  const [W, H] = [2.7, 1.65]
+  group.add(part(GEO.cyl8, '#fdfbff', [0, HEIGHT / 2, 0], [0.12, HEIGHT, 0.12]))
+  group.add(part(GEO.cyl8, '#cfc9dc', [0, 0.15, 0], [0.5, 0.3, 0.5]))
+  group.add(part(GEO.ico1, '#ffd97a', [0, HEIGHT + 0.08, 0], [0.24, 0.24, 0.24]))
+  const cloth = new THREE.PlaneGeometry(W, H, 12, 1).translate(W / 2, 0, 0)
+  const flag = new THREE.Mesh(cloth, finnishFlagMaterial())
+  flag.position.set(away * 0.07, HEIGHT - H / 2 - 0.15, 0)
+  flag.scale.x = away
+  flag.userData.own = true
+  group.add(flag)
+  const at = cloth.attributes.position
+  const animate: Animate = (time) => {
+    // The cloth is pinned at the pole and ripples more towards the fly end.
+    for (let i = 0; i < at.count; i++) {
+      const x = at.getX(i)
+      at.setZ(i, Math.sin(x * 2.4 - time * 5.5) * 0.2 * (x / W) + Math.sin(x * 1.1 - time * 3.1) * 0.12 * (x / W))
+    }
+    at.needsUpdate = true
+    cloth.computeVertexNormals()
+  }
+  return { group, animate }
+}
+
 /** A rowing boat with a rower, facing -z. The rower sits backwards, as rowers do. */
 function rowingBoat(r: Rng): { group: THREE.Group; animate: Animate } {
   const group = new THREE.Group()
@@ -160,6 +205,14 @@ function rowingBoat(r: Rng): { group: THREE.Group; animate: Animate } {
     group.rotation.z = Math.sin(stroke * 0.5) * 0.03
   }
   return { group, animate }
+}
+
+/** Frees a chunk's own geometry: the merged mesh, and anything built just for it (not the shared building blocks). */
+function disposeChunk(mesh: THREE.Mesh) {
+  mesh.geometry.dispose()
+  mesh.traverse((o) => {
+    if (o.userData.own) (o as THREE.Mesh).geometry.dispose()
+  })
 }
 
 /** One 48 m stretch of road with its ground and scenery, merged into a single mesh. */
@@ -232,21 +285,32 @@ function buildChunk(plan: Plan): { mesh: THREE.Mesh; animate?: Animate } {
   const lake = plan.biome === 'lake'
   const shoreLocal = (z: number) => shoreAt(plan, g0 + -z / dz)
   /** Places a prop `d` metres from the road centre on `side`, at local z, sitting on the ground. */
+  // Finnish flags in the yards of houses and cottages: where each pole stands and which way its flag streams.
+  const flags: { x: number; y: number; z: number; away: number }[] = []
+  const yardFlag = (side: number, d: number, z: number) => {
+    const x = ROAD_X + side * d
+    const y = groundAt(x, Math.max(-CHUNK + 0.5, Math.min(-0.5, z)))
+    if (y > -1) flags.push({ x, y, z, away: side })
+  }
   const place = (side: number, d: number, z: number, build: () => void, scale = 1, yaw = r.range(0, Math.PI * 2), sink = 0.1) => {
     const x = ROAD_X + side * d
-    let i = 0
-    while (i < XS.length - 2 && XS[i + 1] < x) i++
-    const j = Math.min(ROWS - 1, Math.floor(-z / dz))
-    const fx = (x - XS[i]) / (XS[i + 1] - XS[i])
-    const fz = -z / dz - j
-    const y =
-      (heights[j][i] * (1 - fx) + heights[j][i + 1] * fx) * (1 - fz) +
-      (heights[j + 1][i] * (1 - fx) + heights[j + 1][i + 1] * fx) * fz
+    const y = groundAt(x, z)
     // Where the ground is still dropping away from a bridge or ridge, leave it bare.
     if (y < -1.5 && plan.biome !== 'ridge') return
     b.push(x, y - sink, z, yaw, scale)
     build()
     b.pop()
+  }
+  function groundAt(x: number, z: number): number {
+    let i = 0
+    while (i < XS.length - 2 && XS[i + 1] < x) i++
+    const j = Math.min(ROWS - 1, Math.floor(-z / dz))
+    const fx = (x - XS[i]) / (XS[i + 1] - XS[i])
+    const fz = -z / dz - j
+    return (
+      (heights[j][i] * (1 - fx) + heights[j][i + 1] * fx) * (1 - fz) +
+      (heights[j + 1][i] * (1 - fx) + heights[j + 1][i + 1] * fx) * fz
+    )
   }
   const dry = (side: number, d: number, z: number) => !(lake && side === plan.lakeSide && d > shoreLocal(z) - 1.5)
   const anyZ = () => -r.range(0.5, CHUNK - 0.5)
@@ -343,7 +407,11 @@ function buildChunk(plan: Plan): { mesh: THREE.Mesh; animate?: Animate } {
         b.pop()
       }
     }
-    if (r.chance(0.2)) place(-s, EDGE + r.range(10, 18), anyZ(), () => props.cottage(b, r), 1, -s * Math.PI / 2 + Math.PI / 2, 0.2)
+    if (r.chance(0.2)) {
+      const d = EDGE + r.range(10, 18), z = anyZ()
+      place(-s, d, z, () => props.cottage(b, r), 1, -s * Math.PI / 2 + Math.PI / 2, 0.2)
+      yardFlag(-s, d - 4.5, z + 5)
+    }
   } else if (plan.biome === 'field') {
     for (const s of [-1, 1]) {
       b.push(ROAD_X + s * (EDGE + 2.6), 0, 0)
@@ -371,7 +439,9 @@ function buildChunk(plan: Plan): { mesh: THREE.Mesh; animate?: Animate } {
     if (r.chance(0.3)) {
       const s = side(), d = EDGE + r.range(22, 40), z = -r.range(12, CHUNK - 12)
       place(s, d, z, () => props.barn(b, r), 1, r.range(-0.3, 0.3), 0.1)
-      place(s, d - 14, z + r.range(-8, 8), () => props.cottage(b, r), 1, r.range(-0.3, 0.3) + Math.PI / 2, 0.1)
+      const cz = z + r.range(-8, 8)
+      place(s, d - 14, cz, () => props.cottage(b, r), 1, r.range(-0.3, 0.3) + Math.PI / 2, 0.1)
+      yardFlag(s, d - 19, cz - 4)
       place(s, d - 9, z + 9, () => props.roundTree(b, r), 1.3)
     } else if (r.chance(0.5)) {
       place(side(), EDGE + r.range(10, 40), anyZ(), () => props.roundTree(b, r), r.range(1.2, 1.7))
@@ -555,6 +625,8 @@ function buildChunk(plan: Plan): { mesh: THREE.Mesh; animate?: Animate } {
         const z = -8 - k * 16 + r.range(-1, 1)
         const d = EDGE + r.range(12.5, 15)
         place(s, d, z, () => props.house(b, r), 1, yaw, 0)
+        // About one front garden in seven flies the flag, on the lawn away from the driveway.
+        if (r.chance(0.15)) yardFlag(s, EDGE + 8.2, z - s * 4.6)
         b.add(GEO.box, '#dcd6e6', [ROAD_X + s * (EDGE + 5.6), 0.03, z + s * 7], [6.8, 0.08, 3.2], [0, 0, 0], 0.015)
         place(s, EDGE + 2.6, z + s * 4.6, () => props.mailbox(b, r), 1, yaw, 0)
         b.push(ROAD_X + s * (EDGE + 3.4), 0, z + 4.2)
@@ -647,7 +719,20 @@ function buildChunk(plan: Plan): { mesh: THREE.Mesh; animate?: Animate } {
   mesh.castShadow = true
   mesh.receiveShadow = true
   if (rower) mesh.add(rower.group)
-  return { mesh, animate: rower?.animate }
+  const poles = flags.map((f) => {
+    const pole = flagpole(f.away)
+    pole.group.position.set(f.x, f.y - 0.05, f.z)
+    mesh.add(pole.group)
+    return pole
+  })
+  const animate: Animate | undefined =
+    rower || poles.length
+      ? (time, dt) => {
+          rower?.animate(time, dt)
+          for (const p of poles) p.animate(time, dt)
+        }
+      : undefined
+  return { mesh, animate }
 }
 
 /** The endless road: a ring of chunks that slide past the rider and are rebuilt far ahead. */
@@ -706,7 +791,7 @@ export class Road {
   setBiome(biome: Biome) {
     for (const c of this.chunks) {
       this.group.remove(c.mesh)
-      c.mesh.geometry.dispose()
+      disposeChunk(c.mesh)
     }
     this.chunks = []
     // `left` below `total` marks the stretch as already under way, so nothing eases in.
@@ -766,7 +851,7 @@ export class Road {
     if (first.mesh.position.z - CHUNK > 14) {
       this.chunks.shift()
       this.group.remove(first.mesh)
-      first.mesh.geometry.dispose()
+      disposeChunk(first.mesh)
       const last = this.chunks[this.chunks.length - 1]
       this.append(last.mesh.position.z - CHUNK)
     }

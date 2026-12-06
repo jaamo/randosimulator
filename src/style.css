@@ -284,6 +284,7 @@ button.primary:hover {
 
 .labelled[data-tip]:hover::after {
   content: attr(data-tip);
+  white-space: pre-line;
   position: absolute;
   bottom: calc(100% + 8px);
   left: 50%;
@@ -305,11 +306,11 @@ button.primary:hover {
 /* The shutter's opens to the left, above its label. */
 .shutter[data-tip]:hover::after {
   content: attr(data-tip);
+  white-space: pre-line;
   position: absolute;
   bottom: calc(100% + 34px);
   right: -2px;
   width: 240px;
-  white-space: normal;
   padding: 10px 14px;
   border-radius: 14px;
   background: #3b3560;

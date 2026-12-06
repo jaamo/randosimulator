@@ -8,16 +8,16 @@ export interface Food {
 
 /** The food ladder, worst to best. Only the best unlocked one is on offer. */
 export const FOODS: Food[] = [
-  { id: 'vesi', name: 'Vesi', icon: '💧' },
-  { id: 'banaani', name: 'Banaani', icon: '🍌' },
-  { id: 'karkki', name: 'Karkki', icon: '🍬' },
-  { id: 'sipsit', name: 'Sipsit', icon: '🥔' },
+  { id: 'vesi', name: 'Water', icon: '💧' },
+  { id: 'banaani', name: 'Banana', icon: '🍌' },
+  { id: 'karkki', name: 'Candy', icon: '🍬' },
+  { id: 'sipsit', name: 'Crisps', icon: '🥔' },
   { id: 'bounty', name: 'Bounty', icon: '🥥' },
   { id: 'snickers', name: 'Snickers', icon: '🥜' },
   { id: 'tupla', name: 'Tupla', icon: '🍫' },
-  { id: 'vaniljakastike', name: 'Vaniljakastike', icon: '🥛' },
-  { id: 'roiskelappa', name: 'Roiskeläppä', icon: '🍕' },
-  { id: 'vihreakuula', name: 'Vihreä kuula', icon: '🟢' },
+  { id: 'vaniljakastike', name: 'Vanilla custard', icon: '🥛' },
+  { id: 'roiskelappa', name: 'Pizza', icon: '🍕' },
+  { id: 'vihreakuula', name: 'Green jelly ball', icon: '🟢' },
 ]
 
 export const DRINK: Food = { id: 'energiajuoma', name: 'Energy drink', icon: '🥤' }
