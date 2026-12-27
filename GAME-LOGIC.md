@@ -235,7 +235,6 @@ Sixty more, in `src/scene/perks2.ts` (places are given by their code names):
 | Aliens playing football | moon | 3 |
 | Moon buggy race | moon | 3 |
 | Survivors round a fire | wasteland | 3 |
-| Bungee jumper | bridge | 3 |
 | Hot air balloons | field, meadow, lake, desert, ridge | 2.5 |
 | Northern lights | snow, ridge, forest, lake | 2.5 |
 | Paragliders | ridge, lake, meadow | 2.5 |
@@ -266,7 +265,6 @@ Sixty more, in `src/scene/perks2.ts` (places are given by their code names):
 | Bigfoot | forest, snow | 0.5 |
 | Lake monster | lake, bridge | 0.5 |
 | Yeti | snow, ridge | 0.5 |
-| Hut on chicken legs | swamp, forest | 0.5 |
 | Solar eclipse | Anywhere on Earth | 0.25 |
 
 And sixty-one more, in `src/scene/perks3.ts`:
@@ -307,7 +305,6 @@ And sixty-one more, in `src/scene/perks3.ts`:
 | Beaver felling a tree | lake, swamp | 2.5 |
 | Stork nest on a pole | field, meadow, suburb, swamp | 2.5 |
 | Flash mob | city, suburb | 2.5 |
-| Drawbridge opening for a boat | bridge | 2.5 |
 | Old prospector with a donkey | desert | 2.5 |
 | St Bernard trotting alongside | ridge, snow | 2.5 |
 | Snow castle with lanterns | snow | 2.5 |
@@ -326,7 +323,6 @@ And sixty-one more, in `src/scene/perks3.ts`:
 | Sandstorm rolling in | desert | 1.5 |
 | Tree hung with old bikes | forest, lake, field, meadow | 1.5 |
 | Crane lifting a house over the road | industrial, suburb, city | 1.5 |
-| Giant sunflower that follows you | wasteland | 1.5 |
 | Skywriter drawing a heart | Anywhere on Earth | 1.2 |
 | Chimney demolition | industrial | 1.2 |
 | Comet | Anywhere | 1 |
@@ -397,8 +393,9 @@ uploaded.
 
 ## Looking around
 
-Hold the **left** or **right arrow key** to look to that side, or drag sideways on the scene (on a
-phone, swipe and hold): drag right to see what is on the left, as if turning the view by hand.
+Hold the **left** or **right arrow key** to look to that side, or the **up arrow** to look up at the
+sky. Or drag on the scene (on a phone, swipe and hold), as if turning the view by hand: drag right to
+see what is on the left, drag down to look up.
 Letting go looks ahead again. It changes nothing about the ride; it is there for the sights that
 pass beside the road.
 

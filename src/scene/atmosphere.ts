@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { Builder, GEO, seeded } from './lowpoly'
+import type { Flare } from './post'
 
 export type WeatherKind = 'sunny' | 'halfcloudy' | 'cloudy' | 'fog' | 'rain' | 'snowstorm'
 
@@ -58,6 +59,13 @@ const DAY: Light[] = [
 const SUNRISE = 6
 const SUNSET = 21
 
+/** How far away the sun and moon hang: past the hills, so they sink behind them. */
+const SUN_DISTANCE = 490
+/** How far right of straight ahead the sun comes up, radians. It sets straight ahead. */
+const SUNRISE_BEARING = 2.6
+/** The sunlight never comes lower than this, radians, or the shadows would stretch off the map. */
+const LIGHT_MIN_ELEVATION = 0.22
+
 const RAIN_DROPS = 1400
 
 const FLAKES = 700
@@ -96,6 +104,9 @@ export class Atmosphere {
   private sky: THREE.Mesh
   private skyUniforms = { top: { value: new THREE.Color() }, horizon: { value: new THREE.Color() } }
   private sun: THREE.Mesh
+  private sunGlow: THREE.Sprite
+  private sunFlare: Flare = { color: new THREE.Color(), strength: 0, range: 0 }
+  private sunDir = new THREE.Vector3()
   private stars: THREE.Points
   private hills: THREE.Mesh[] = []
   private clouds: { mesh: THREE.Mesh; threshold: number; speed: number; size: number; shown: number }[] = []
@@ -155,11 +166,35 @@ export class Atmosphere {
     this.group.add(this.sky)
 
     this.sun = new THREE.Mesh(
-      new THREE.CircleGeometry(16, 20),
+      new THREE.CircleGeometry(24, 28),
       new THREE.MeshBasicMaterial({ color: '#fff6dc', fog: false, transparent: true, depthWrite: false }),
     )
     this.sun.renderOrder = -9
+    this.sun.userData.flare = this.sunFlare
     this.group.add(this.sun)
+
+    // A wide soft haze round the sun, strongest when it is low and shining through more air.
+    const glowCanvas = document.createElement('canvas')
+    glowCanvas.width = glowCanvas.height = 128
+    const g = glowCanvas.getContext('2d')!
+    const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64)
+    grad.addColorStop(0, 'rgba(255,255,255,1)')
+    grad.addColorStop(0.15, 'rgba(255,255,255,0.45)')
+    grad.addColorStop(0.45, 'rgba(255,255,255,0.12)')
+    grad.addColorStop(1, 'rgba(255,255,255,0)')
+    g.fillStyle = grad
+    g.fillRect(0, 0, 128, 128)
+    this.sunGlow = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: new THREE.CanvasTexture(glowCanvas),
+        blending: THREE.AdditiveBlending,
+        fog: false,
+        transparent: true,
+        depthWrite: false,
+      }),
+    )
+    this.sunGlow.renderOrder = -9.5
+    this.group.add(this.sunGlow)
 
     const rs = seeded(7)
     const starPos: number[] = []
@@ -184,7 +219,9 @@ export class Atmosphere {
       for (let i = 0; i < count; i++) {
         const a = (i / count) * Math.PI * 2 + rs.range(-0.05, 0.05)
         const radius = 400 + ring * 60 + rs.range(-15, 15)
-        const h = rs.range(22, 55) * (1 + ring * 0.7)
+        // Low straight ahead, where the road runs, so the sun sets on an open horizon.
+        const ahead = Math.abs(Math.atan2(Math.sin(a + Math.PI / 2), Math.cos(a + Math.PI / 2)))
+        const h = rs.range(22, 55) * (1 + ring * 0.7) * (0.18 + 0.82 * Math.min(1, Math.max(0, (ahead - 0.12) / 0.3)))
         const w = rs.range(90, 170)
         b.add(GEO.cone, '#ffffff', [Math.cos(a) * radius, h / 2 - 4, Math.sin(a) * radius], [w, h, w], [0, rs.range(0, 3), 0], 0)
       }
@@ -272,7 +309,6 @@ export class Atmosphere {
     this.flakes.visible = false
     this.group.add(this.flakes)
 
-    this.sunLight.position.set(34, 60, 22)
     this.sunLight.castShadow = true
     this.sunLight.shadow.mapSize.set(2048, 2048)
     const cam = this.sunLight.shadow.camera
@@ -454,19 +490,45 @@ export class Atmosphere {
       mat.color.set('#4a4868').multiplyScalar(0.35 + ambient * 0.65).lerp(this.tmp.set('#f4f0ff'), glow * 0.85)
     }
 
-    // The sun arcs across the sky ahead; at night it comes back as a pale moon.
+    // The sun comes up over the right shoulder, swings across, and sets dead ahead, so the evening
+    // ride heads into the sunset. At night the moon takes the same path.
     const isDay = t >= SUNRISE && t < SUNSET
     const dayPart = isDay ? (t - SUNRISE) / (SUNSET - SUNRISE) : ((t - SUNSET + 24) % 24) / (24 - SUNSET + SUNRISE)
-    const arc = dayPart * Math.PI
-    this.sun.position.set(Math.cos(arc) * 330, 30 + Math.sin(arc) * 190, -330)
+    const bearing = (1 - dayPart) * SUNRISE_BEARING
+    // Its highest a little after midday, and just under the horizon at the end.
+    const elevation = Math.sin(Math.PI * dayPart) * 1.0 - 0.07
+    const d = this.sunDir.set(Math.sin(bearing) * Math.cos(elevation), Math.sin(elevation), -Math.cos(bearing) * Math.cos(elevation))
+    this.sun.position.copy(d).multiplyScalar(SUN_DISTANCE)
     this.sun.lookAt(0, 0, 0)
     const sunMat = this.sun.material as THREE.MeshBasicMaterial
     sunMat.color.copy(this.sunColor).lerp(this.tmp.set('#ffffff'), 0.5)
     if (!isDay) sunMat.color.set('#e4e8ff')
-    sunMat.opacity = Math.max(0, 1 - this.cloud * 1.15) * (1 - fogginess)
+    // Brighter than white, so it glows and throws a flare; the moon only a little.
+    sunMat.color.multiplyScalar(isDay ? 3.2 : 1.35)
+    const clear = Math.max(0, 1 - this.cloud * 1.15) * (1 - fogginess) * (1 - this.space)
+    sunMat.opacity = clear
     this.sun.scale.setScalar(isDay ? 1 : 0.6)
+    this.sun.visible = clear > 0.01
+    this.sunFlare.strength = clear * (isDay ? 1 : 0.2)
+    this.sunFlare.color.copy(this.sunColor).lerp(this.tmp.set('#ffffff'), 0.4)
+
+    // Low in the sky the haze round the sun spreads wide and warm.
+    const low = 1 - Math.min(1, Math.max(0, elevation / 0.45))
+    const glowMat = this.sunGlow.material as THREE.SpriteMaterial
+    this.sunGlow.position.copy(d).multiplyScalar(SUN_DISTANCE + 5)
+    this.sunGlow.scale.setScalar((isDay ? 210 + low * 260 : 110))
+    glowMat.color.copy(this.sunColor).lerp(this.tmp.set('#ff9a6a'), isDay ? low * 0.5 : 0)
+    glowMat.opacity = clear * (isDay ? 0.35 + low * 0.45 : 0.18)
+    this.sunGlow.visible = glowMat.opacity > 0.01
+
+    // The light comes from where the sun is; by night from the moon. Never too low, for the shadows' sake.
+    const lightElevation = Math.max(LIGHT_MIN_ELEVATION, elevation)
+    this.sunLight.position
+      .set(Math.sin(bearing) * Math.cos(lightElevation), Math.sin(lightElevation), -Math.cos(bearing) * Math.cos(lightElevation))
+      .multiplyScalar(100)
+      .add(this.sunLight.target.position)
+
     ;(this.stars.material as THREE.PointsMaterial).opacity = Math.max(this.space, this.night * Math.max(0, 1 - this.cloud * 1.3) * (1 - fogginess))
-    sunMat.opacity *= 1 - this.space
     for (const hill of this.hills) hill.visible = this.space < 0.5
 
     const haze = Math.min(1, Math.max(0, (430 - this.visibility) / 250))

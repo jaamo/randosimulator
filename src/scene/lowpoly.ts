@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { addFlare, type Flare } from './post'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
 /** Small seeded random generator, so a chunk of scenery is the same each time it is built. */
@@ -51,6 +52,24 @@ export const GEO = {
 /** One shared material for all merged, vertex-coloured scenery. */
 export const sceneryMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })
 
+/** The colour of lamps and lit windows in the scenery. Painted with no jitter, so the shader can pick it out. */
+export const LAMP = '#fff6cf'
+/** How brightly lamps and lit windows glow: 0 by day, up at night. Set by the world. */
+export const sceneryGlow = { value: 0 }
+sceneryMaterial.onBeforeCompile = (shader) => {
+  shader.uniforms.lampGlow = sceneryGlow
+  shader.uniforms.lampColor = { value: new THREE.Color(LAMP) }
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <common>', '#include <common>\nuniform float lampGlow;\nuniform vec3 lampColor;')
+    .replace(
+      '#include <emissivemap_fragment>',
+      `#include <emissivemap_fragment>
+      #ifdef USE_COLOR
+        if (lampGlow > 0.0 && distance(vColor.rgb, lampColor) < 0.004) totalEmissiveRadiance += lampColor * lampGlow;
+      #endif`,
+    )
+}
+
 const materials = new Map<string, THREE.MeshLambertMaterial>()
 /** Flat-shaded single-colour material, cached per colour. */
 export function flat(color: string, emissive?: string): THREE.MeshLambertMaterial {
@@ -79,6 +98,12 @@ export class Builder {
   private base = new THREE.Matrix4()
   private stack: THREE.Matrix4[] = []
   private local = new THREE.Matrix4()
+  private lights: { at: THREE.Vector3; flare: Flare }[] = []
+
+  /** A light that throws a lens flare, at this spot. It rides along with the built mesh. */
+  light(pos: [number, number, number], flare: Flare) {
+    this.lights.push({ at: new THREE.Vector3(...pos).applyMatrix4(this.base), flare })
+  }
 
   /** Everything added until the matching pop() is placed relative to this spot. */
   push(x: number, y: number, z: number, yaw = 0, scale = 1) {
@@ -143,7 +168,10 @@ export class Builder {
     const merged = mergeGeometries(this.parts, false)!
     for (const p of this.parts) p.dispose()
     this.parts = []
-    return new THREE.Mesh(merged, material)
+    const mesh = new THREE.Mesh(merged, material)
+    for (const l of this.lights) addFlare(mesh, l.at, l.flare)
+    this.lights = []
+    return mesh
   }
 }
 

@@ -1,4 +1,8 @@
-import { Builder, GEO, type Rng } from './lowpoly'
+import * as THREE from 'three'
+import { Builder, GEO, LAMP, type Rng } from './lowpoly'
+
+/** Street lamps flare at night, all sharing one setting. */
+const LAMP_FLARE = { color: new THREE.Color('#ffe2a8'), strength: 0.4, range: 40, night: true }
 
 /** Scenery props. Each one is added to a Builder at its own origin (use push/pop to place it). */
 
@@ -330,7 +334,8 @@ export function mailbox(b: Builder, r: Rng) {
 export function streetLamp(b: Builder) {
   b.add(GEO.cyl, '#6b6484', [0, 3, 0], [0.16, 6, 0.16])
   b.add(GEO.box, '#6b6484', [-0.8, 5.95, 0], [1.7, 0.12, 0.14])
-  b.add(GEO.box, '#fff6cf', [-1.5, 5.85, 0], [0.6, 0.12, 0.3], [0, 0, 0], 0)
+  b.add(GEO.box, LAMP, [-1.5, 5.85, 0], [0.6, 0.12, 0.3], [0, 0, 0], 0)
+  b.light([-1.5, 5.8, 0], LAMP_FLARE)
 }
 
 export function bench(b: Builder) {

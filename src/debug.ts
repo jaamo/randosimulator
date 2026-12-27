@@ -117,7 +117,10 @@ export function showDebugMenu(game: Game, world: World) {
     const perk = PERKS.find((p) => p.id === id)
     if (!perk) return
     if (NIGHT.includes(id)) world.atmosphere.holdTime(23)
-    const fits = perk.biomes ? perk.biomes.includes(world.road.biome) : world.road.biome !== 'moon'
+    // Sights appear up the road, so that is where the biome has to fit, not just under the rider.
+    const ahead = (z: number) => world.road.biomeAt(z)
+    const suits = (b: Biome) => (perk.biomes ? perk.biomes.includes(b) : b !== 'moon')
+    const fits = suits(world.road.biome) && suits(ahead(-230)) && suits(ahead(-160))
     if (!fits) world.road.setBiome(perk.biomes ? perk.biomes[0] : 'forest')
     setTimeout(() => world.wildlife.spawn(id, game.speed / 3.6, world.road.biome), fits ? 0 : 900)
   }

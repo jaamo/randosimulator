@@ -43,6 +43,13 @@ const COLS = [EDGE, 7, 10, 13, 16, 20, 25, 31, 38, 47, 58, 72, 100]
 const XS = [...COLS.map((d) => ROAD_X - d).reverse(), ...COLS.map((d) => ROAD_X + d)]
 const ROWS = 6
 
+/** Cows or horses grazing in a pasture, at a point in the chunk. */
+interface Herd {
+  x: number
+  z: number
+  kind: 'cow' | 'horse'
+}
+
 interface Plan {
   index: number
   biome: Biome
@@ -216,10 +223,12 @@ function disposeChunk(mesh: THREE.Mesh) {
 }
 
 /** One 48 m stretch of road with its ground and scenery, merged into a single mesh. */
-function buildChunk(plan: Plan): { mesh: THREE.Mesh; animate?: Animate } {
+function buildChunk(plan: Plan): { mesh: THREE.Mesh; animate?: Animate; herd?: Herd } {
   const r = seeded(plan.index + 1)
   const b = new Builder()
   const g0 = plan.index * ROWS
+  /** Where a herd is grazing in this chunk, if any: it can be heard as the rider goes by. */
+  let herd: Herd | undefined
 
   // --- ground ---
   const heights: number[][] = []
@@ -426,6 +435,7 @@ function buildChunk(plan: Plan): { mesh: THREE.Mesh; animate?: Animate } {
     if (r.chance(0.4)) {
       const s = side(), d = EDGE + r.range(9, 30), z = -r.range(8, CHUNK - 8)
       const cows = r.chance(0.6)
+      herd = { x: ROAD_X + s * (d + 4), z, kind: cows ? 'cow' : 'horse' }
       const count = cows ? Math.floor(r.range(3, 7)) : Math.floor(r.range(2, 4))
       for (let n = 0; n < count; n++) {
         place(s, d + r.range(-4, 12), z + r.range(-7, 7), () => (cows ? props.cow(b, r) : props.horse(b, r)), r.range(0.9, 1.08), r.range(0, Math.PI * 2), 0)
@@ -732,13 +742,13 @@ function buildChunk(plan: Plan): { mesh: THREE.Mesh; animate?: Animate } {
           for (const p of poles) p.animate(time, dt)
         }
       : undefined
-  return { mesh, animate }
+  return { mesh, animate, herd }
 }
 
 /** The endless road: a ring of chunks that slide past the rider and are rebuilt far ahead. */
 export class Road {
   readonly group = new THREE.Group()
-  private chunks: { mesh: THREE.Mesh; plan: Plan; animate?: Animate }[] = []
+  private chunks: { mesh: THREE.Mesh; plan: Plan; animate?: Animate; herd?: Herd }[] = []
   private time = 0
   private nextIndex = 0
   private rng: Rng = seeded(Math.floor(Math.random() * 1e6))
@@ -801,10 +811,29 @@ export class Road {
 
   private append(z: number) {
     const plan = this.plan()
-    const { mesh, animate } = buildChunk(plan)
+    const { mesh, animate, herd } = buildChunk(plan)
     mesh.position.z = z
     this.group.add(mesh)
-    this.chunks.push({ mesh, plan, animate })
+    this.chunks.push({ mesh, plan, animate, herd })
+  }
+
+  /** How close the nearest grazing herd of this kind is: 1 right beside the rider, 0 out of earshot (80 m). */
+  herdNearness(kind: Herd['kind']): number {
+    let best = 0
+    for (const c of this.chunks) {
+      if (c.herd?.kind !== kind) continue
+      const d = Math.hypot(c.herd.x, c.mesh.position.z + c.herd.z)
+      best = Math.max(best, 1 - d / 80)
+    }
+    return best
+  }
+
+  /** Where the lake is at `z`: which side of the road, and how far from the road centre its shore runs. Null off the lake. */
+  shoreAt(z: number): { side: number; dist: number } | null {
+    const chunk = this.chunks.find((c) => c.mesh.position.z >= z && c.mesh.position.z - CHUNK < z)
+    if (!chunk || chunk.plan.biome !== 'lake') return null
+    const g = chunk.plan.index * ROWS + ((chunk.mesh.position.z - z) / CHUNK) * ROWS
+    return { side: chunk.plan.lakeSide, dist: shoreAt(chunk.plan, g) }
   }
 
   /** Biome at `z` metres along the road from the rider (negative is ahead). */

@@ -27,23 +27,29 @@ window.addEventListener('keydown', (e) => {
   photo.take()
 })
 
-// Peeking to the side: hold an arrow key, or drag sideways on the scene. Letting go looks ahead again.
+// Peeking to the side or up: hold an arrow key, or drag on the scene. Letting go looks ahead again.
 const canvas = world.renderer.domElement
-const held = { left: false, right: false }
-let drag: { id: number; x: number } | null = null
+const held = { left: false, right: false, up: false }
+let drag: { id: number; x: number; y: number } | null = null
 let dragPeek = 0
-const setPeek = () => (world.peek = drag ? dragPeek : (held.left ? 1 : 0) - (held.right ? 1 : 0))
+let dragUp = 0
+const setPeek = () => {
+  world.peek = drag ? dragPeek : (held.left ? 1 : 0) - (held.right ? 1 : 0)
+  world.peekUp = drag ? dragUp : held.up ? 1 : 0
+}
+const ARROWS: Record<string, keyof typeof held> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up' }
 const arrow = (e: KeyboardEvent, down: boolean) => {
-  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+  const key = ARROWS[e.key]
+  if (!key) return
   if (down && (document.querySelector('dialog[open]') || (e.target as HTMLElement).closest?.('input, textarea, select'))) return
-  held[e.key === 'ArrowLeft' ? 'left' : 'right'] = down
+  held[key] = down
   if (down) e.preventDefault()
   setPeek()
 }
 window.addEventListener('keydown', (e) => arrow(e, true))
 window.addEventListener('keyup', (e) => arrow(e, false))
 window.addEventListener('blur', () => {
-  held.left = held.right = false
+  held.left = held.right = held.up = false
   drag = null
   setPeek()
 })
@@ -52,16 +58,18 @@ let pressed = { x: 0, y: 0 }
 const touched = (e: PointerEvent) => world.touchAt((e.clientX / window.innerWidth) * 2 - 1, 1 - (e.clientY / window.innerHeight) * 2)
 canvas.addEventListener('pointerdown', (e) => {
   if (drag) return
-  drag = { id: e.pointerId, x: e.clientX }
+  drag = { id: e.pointerId, x: e.clientX, y: e.clientY }
   pressed = { x: e.clientX, y: e.clientY }
   dragPeek = 0
+  dragUp = 0
   canvas.setPointerCapture(e.pointerId)
 })
 canvas.addEventListener('pointermove', (e) => {
   if (!drag) canvas.style.cursor = touched(e) ? 'pointer' : ''
   if (!drag || e.pointerId !== drag.id) return
-  // Like turning the view by hand: drag to the right to see what is on the left.
+  // Like turning the view by hand: drag to the right to see what is on the left, down to see the sky.
   dragPeek = Math.max(-1, Math.min(1, (e.clientX - drag.x) / Math.min(360, window.innerWidth * 0.45)))
+  dragUp = Math.max(0, Math.min(1, (e.clientY - drag.y) / Math.min(300, window.innerHeight * 0.45)))
   setPeek()
 })
 const release = (e: PointerEvent) => {
@@ -86,7 +94,7 @@ hud.onLight = (on) => (world.cockpit.lightOn = on)
 world.cockpit.onBite = (id) => sound.eat(id)
 world.wildlife.onBark = () => sound.bark()
 world.wildlife.onJet = () => sound.jet()
-world.wildlife.onSound = (name, volume) => sound.effect(name, volume)
+world.wildlife.onSound = (name, volume, pan) => sound.effect(name, volume, pan)
 world.atmosphere.onLightning = () => sound.thunder()
 
 game.onUnlock = (food) => {
@@ -150,7 +158,6 @@ function frame(now: number) {
   game.tick()
   world.wildlife.playerName = game.user?.name ?? ''
   if (game.awayGain) welcomeBack()
-  world.motionBlur = game.bike.id === 'carbon'
   world.update(dt, game.speed, game.energy)
   if (photo.pending) {
     // The picture is the frame just drawn: the view before the camera comes up into it.
@@ -162,6 +169,8 @@ function frame(now: number) {
   if (game.scenery !== scenery) allowScenery()
   scenery = game.scenery
   world.cockpit.setReadout(game.speed, formatDistance(game.distance), game.distance)
+  sound.setSilent(world.road.biome === 'moon')
+  sound.pasture(dt, world.road.herdNearness('cow'), world.road.herdNearness('horse'))
   sound.update(dt, game.speed / 3.6 + world.atmosphere.storm * 16, world.atmosphere.wet, Math.max(world.wildlife.carNearness, world.wildlife.rumble), world.atmosphere.night < 0.5 && world.atmosphere.wet < 0.3 && world.road.biome !== 'moon')
   lens.update(dt, world.atmosphere.wet)
   hud.render()

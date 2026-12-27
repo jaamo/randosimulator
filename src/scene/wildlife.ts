@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { GEO, part } from './lowpoly'
+import { addFlare } from './post'
 import type { Perk } from './perks'
 import { ALL_PERKS as PERKS } from './perks3'
 import { ROAD_HALF, ROAD_X, RUNWAY, type Biome } from './road'
@@ -312,6 +313,7 @@ function airplane(landing = false): THREE.Group {
       group.add(part(GEO.cyl8, '#3b3560', [s * 1.6, -1.65, 0.8], [0.6, 0.5, 0.6], [0, 0, Math.PI / 2]))
       group.add(part(GEO.box, '#dcd9ee', [s * 4.6, -0.42, 1.75], [5.4, 0.12, 0.9], [0.5, 0, 0]))
       group.add(part(GEO.box, '#fff6cf', [s * 1.0, -0.5, -5.2], [0.2, 0.2, 0.2], [0, 0, 0], '#fff0b0'))
+      addFlare(group, { x: s * 1.0, y: -0.5, z: -5.32 }, LANDING_FLARE)
     }
     group.add(part(GEO.box, '#6b6484', [0, -1.1, -5.6], [0.12, 1.3, 0.12]))
     group.add(part(GEO.cyl8, '#3b3560', [0, -1.65, -5.6], [0.5, 0.36, 0.5], [0, 0, Math.PI / 2]))
@@ -331,29 +333,75 @@ function airplane(landing = false): THREE.Group {
 const wheelGeo = new THREE.TorusGeometry(0.33, 0.025, 5, 16)
 
 /** A touring bike with bags, facing -z, leaning on its stand. */
-export function tourBike(color: string): THREE.Group {
+/** A box tube of thickness `w` running between two points. */
+export function tube(color: string, a: [number, number, number], b: [number, number, number], w = 0.04): THREE.Mesh {
+  const from = new THREE.Vector3(...a)
+  const dir = new THREE.Vector3(...b).sub(from)
+  const m = part(GEO.box, color, [0, 0, 0], [w, w, dir.length()])
+  m.position.copy(from).addScaledVector(dir, 0.5)
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir.normalize())
+  return m
+}
+
+/** A touring bike, front towards -z, parked on its kickstand: tilt it upright (rotation.z = 0) to ride it. */
+export function tourBike(color: string, bags = true): THREE.Group {
   const group = new THREE.Group()
-  for (const z of [-0.5, 0.5]) {
-    const wheel = new THREE.Mesh(wheelGeo, part(GEO.box, '#4a4468', [0, 0, 0], [1, 1, 1]).material)
-    wheel.position.set(0, 0.35, z)
+  const DARK = '#4a4468'
+  const BAG = '#f5a487'
+  // Joints of a diamond frame in the bike's own plane (x = 0): [y, z].
+  const REAR = [0.35, 0.5]
+  const FRONT = [0.35, -0.5]
+  const BB = [0.3, 0.06]
+  const SEAT = [0.76, 0.2]
+  const HEAD_TOP = [0.8, -0.38]
+  const HEAD_LOW = [0.64, -0.34]
+  const at = ([y, z]: number[], x = 0): [number, number, number] => [x, y, z]
+  for (const axle of [REAR, FRONT]) {
+    const wheel = new THREE.Mesh(wheelGeo, part(GEO.box, DARK, [0, 0, 0], [1, 1, 1]).material)
+    wheel.position.set(0, axle[0], axle[1])
     wheel.rotation.y = Math.PI / 2
     group.add(wheel)
+    group.add(part(GEO.cyl8, '#cfc9dc', at(axle), [0.05, 0.1, 0.05], [0, 0, Math.PI / 2]))
   }
-  group.add(part(GEO.box, color, [0, 0.62, -0.05], [0.04, 0.04, 0.62], [0.1, 0, 0]))
-  group.add(part(GEO.box, color, [0, 0.47, -0.2], [0.04, 0.04, 0.6], [-0.75, 0, 0]))
-  group.add(part(GEO.box, color, [0, 0.5, 0.2], [0.04, 0.5, 0.04], [-0.3, 0, 0]))
-  group.add(part(GEO.box, color, [0, 0.56, -0.48], [0.04, 0.5, 0.04], [0.3, 0, 0]))
-  group.add(part(GEO.box, '#4a4468', [0, 0.8, 0.26], [0.1, 0.04, 0.24]))
-  group.add(part(GEO.box, '#4a4468', [0, 0.84, -0.56], [0.42, 0.03, 0.03]))
-  group.add(part(GEO.cyl8, '#f5a487', [0, 0.72, -0.62], [0.16, 0.34, 0.16], [0, 0, Math.PI / 2]))
-  group.add(part(GEO.box, '#f5a487', [0, 0.72, 0.52], [0.14, 0.14, 0.42]))
-  group.rotation.z = 0.2
+  group.add(
+    tube(color, at(SEAT), at(HEAD_TOP)),
+    tube(color, at(BB), at(HEAD_LOW), 0.045),
+    tube(color, at(BB), at(SEAT)),
+    tube(color, at(HEAD_LOW), at(HEAD_TOP), 0.05),
+    tube(color, at(HEAD_LOW), at(FRONT), 0.035),
+  )
+  for (const s of [-1, 1]) {
+    group.add(tube(color, at(BB, s * 0.03), at(REAR, s * 0.05), 0.03), tube(color, at(SEAT, s * 0.02), at(REAR, s * 0.05), 0.03))
+  }
+  // Seatpost and saddle; stem and a flat bar.
+  group.add(tube('#cfc9dc', at(SEAT), [0, 0.88, 0.25], 0.03), part(GEO.box, DARK, [0, 0.9, 0.23], [0.1, 0.04, 0.24]))
+  group.add(tube(DARK, at(HEAD_TOP), [0, 0.86, -0.46], 0.035), part(GEO.box, DARK, [0, 0.86, -0.47], [0.44, 0.03, 0.03]))
+  // Crank, a bag on the bars, a rack with panniers over the rear wheel.
+  group.add(part(GEO.cyl8, '#cfc9dc', at(BB), [0.18, 0.03, 0.18], [0, 0, Math.PI / 2]))
+  if (bags) {
+    group.add(part(GEO.box, BAG, [0, 0.74, -0.58], [0.24, 0.17, 0.14]))
+    group.add(part(GEO.box, DARK, [0, 0.74, 0.48], [0.14, 0.02, 0.4]), tube(DARK, at(SEAT), [0, 0.74, 0.3], 0.02))
+    for (const s of [-1, 1]) group.add(part(GEO.box, BAG, [s * 0.12, 0.56, 0.5], [0.1, 0.3, 0.32]))
+  }
+  // Kickstand down to the ground on the left; the bike leans onto it.
+  const LEAN = 0.2
+  const footX = -0.22
+  const stand = tube('#cfc9dc', at(BB, -0.03), [footX, Math.tan(LEAN) * -footX, 0.16], 0.025)
+  stand.name = 'kickstand'
+  group.add(stand)
+  group.rotation.z = LEAN
   return group
 }
 
 const CAR_COLORS = ['#f08aa0', '#8f9fe0', '#ffd97a', '#7fd6c2', '#f7f3fb', '#f5a487', '#b59ae6']
 
-function car(headlight: THREE.MeshLambertMaterial): THREE.Group {
+/** Car lights flare at night: white ahead, red behind, each only from the side it shines to. */
+const HEAD_FLARE = { color: new THREE.Color('#fff1d0'), strength: 1, range: 70, night: true, facing: new THREE.Vector3(0, 0, -1) }
+const TAIL_FLARE = { color: new THREE.Color('#ff3a4a'), strength: 0.45, range: 45, night: true, facing: new THREE.Vector3(0, 0, 1) }
+/** Landing lights are on whatever the time of day. */
+const LANDING_FLARE = { color: new THREE.Color('#fff4d8'), strength: 0.8, range: 220 }
+
+function car(headlight: THREE.MeshLambertMaterial, taillight: THREE.MeshLambertMaterial): THREE.Group {
   const group = new THREE.Group()
   const color = CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)]
   const van = Math.random() < 0.3
@@ -375,7 +423,12 @@ function car(headlight: THREE.MeshLambertMaterial): THREE.Group {
     lamp.position.set(s * 0.62, 0.7, -len / 2 - 0.01)
     lamp.scale.set(0.34, 0.16, 0.06)
     group.add(lamp)
-    group.add(part(GEO.box, '#f0627e', [s * 0.62, 0.72, len / 2 + 0.01], [0.34, 0.14, 0.06], [0, 0, 0], '#a02040'))
+    addFlare(group, { x: s * 0.62, y: 0.7, z: -len / 2 - 0.05 }, HEAD_FLARE)
+    const tail = new THREE.Mesh(GEO.box, taillight)
+    tail.position.set(s * 0.62, 0.72, len / 2 + 0.01)
+    tail.scale.set(0.34, 0.14, 0.06)
+    group.add(tail)
+    addFlare(group, { x: s * 0.62, y: 0.72, z: len / 2 + 0.05 }, TAIL_FLARE)
   }
   group.add(part(GEO.box, '#4a4468', [0, 0.36, -len / 2 - 0.02], [1.7, 0.16, 0.1]))
   group.traverse((o) => ((o as THREE.Mesh).castShadow = true))
@@ -415,8 +468,9 @@ export class Wildlife {
   biomeAt: (z: number) => Biome = () => 'forest'
   /** Height of the ground at a point; the world supplies it. */
   groundAt: (x: number, z: number) => number = () => 0
+  shoreAt: (z: number) => { side: number; dist: number } | null = () => null
   /** Plays a named sound effect, optionally with a volume 0..1. */
-  onSound?: (name: string, volume?: number) => void
+  onSound?: (name: string, volume?: number, pan?: number) => void
   /** 0..1: how much a passing wonder (an eclipse) dims the day. */
   darken = 0
   /** Rain falling on the rider, 0..1; set by the world. */
@@ -427,6 +481,7 @@ export class Wildlife {
   /** The rider's first name, shouted by the spectators. Empty for a guest. */
   playerName = ''
   private headlight = new THREE.MeshLambertMaterial({ color: '#fff6cf', emissive: '#fff0b0', emissiveIntensity: 0.3 })
+  private taillight = new THREE.MeshLambertMaterial({ color: '#f0627e', emissive: '#a02040', emissiveIntensity: 1 })
 
   add(actor: Actor) {
     actor.group.traverse((o) => {
@@ -783,7 +838,7 @@ export class Wildlife {
   }
 
   private spawnCar(riderSpeed: number) {
-    const g = car(this.headlight)
+    const g = car(this.headlight, this.taillight)
     const oncoming = Math.random() < 0.6
     const speed = (65 + Math.random() * 30) / 3.6
     if (oncoming) {
@@ -813,6 +868,7 @@ export class Wildlife {
 
   update(dt: number, scroll: number, riderSpeed: number, biome: Biome, night: number) {
     this.headlight.emissiveIntensity = 0.3 + night * 3
+    this.taillight.emissiveIntensity = 1 + night * 2.5
 
     const real = dt
     this.rumble = 0
@@ -896,7 +952,7 @@ export class Wildlife {
       this.nextPerk = 20
       return
     }
-    const made = p.make({ speed: riderSpeed, biome, side: this.runwaySide, night, z, sound: (name, volume) => this.onSound?.(name, volume), shake: (v) => (this.rumble = Math.max(this.rumble, v)), darken: (v) => (this.darken = Math.max(this.darken, v)), ground: (x, z) => this.groundAt(x, z) })
+    const made = p.make({ speed: riderSpeed, biome, side: this.runwaySide, night, z, sound: (name, volume, pan) => this.onSound?.(name, volume, pan), shake: (v) => (this.rumble = Math.max(this.rumble, v)), darken: (v) => (this.darken = Math.max(this.darken, v)), ground: (x, z) => this.groundAt(x, z), shore: (z) => this.shoreAt(z) })
     for (const actor of Array.isArray(made) ? made : [made]) this.add(actor)
   }
 

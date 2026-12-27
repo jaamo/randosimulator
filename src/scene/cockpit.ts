@@ -848,7 +848,8 @@ export class Cockpit {
 
     // The beam is always on when switched on, but in daylight it barely shows.
     this.beam.intensity = this.lightOn ? (0.1 + 0.9 * night) * 170 : 0
-    this.lens.emissiveIntensity = this.lightOn ? 1.2 + night * 2 : 0
+    // Kept just under the flare threshold: the lamp right in front of the eyes glows softly but throws no flare.
+    this.lens.emissiveIntensity = this.lightOn ? 0.35 + night * 0.2 : 0
 
     if (!this.eating && this.queue.length) this.eating = { id: this.queue.shift()!, t: 0, bitten: false }
     const e = this.eating

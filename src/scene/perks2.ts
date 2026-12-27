@@ -1,8 +1,8 @@
 import * as THREE from 'three'
 import { GEO, part } from './lowpoly'
-import { crossing, drive, either, glow, near, off, pick, puff, rnd, scenery, wheel, type Perk, type PerkContext } from './perks'
+import { crossing, drive, either, glow, near, off, panOf, pick, puff, rnd, scenery, wheel, type Perk, type PerkContext } from './perks'
 import { ROAD_HALF, ROAD_X, type Biome } from './road'
-import { bird, leg, PASS_X, person, speechBubble, tourBike, trot, type Actor, type Legged } from './wildlife'
+import { bird, leg, PASS_X, person, speechBubble, tourBike, trot, tube, type Actor, type Legged } from './wildlife'
 
 /** The second and third batches of rare sights. Same rules as perks.ts. */
 
@@ -78,18 +78,61 @@ export function sign(text: string, x: number, y: number, z: number, scale = 1) {
   return b
 }
 
-/** A rider on a bike, facing -z. */
-export function cyclist(color: string): THREE.Group {
-  const g = new THREE.Group()
-  const bike = tourBike(pick(['#f0627e', '#3b3560', '#fdf4e6', '#7fd6c2']))
+/** Thigh and shin length of a rider's leg, metres. */
+const LEG = 0.43
+
+/** A rider on a bike, facing -z. Call `pedal(t)` on it every frame to turn the cranks; the hands stay on the bar. */
+export function cyclist(color: string): THREE.Group & { pedal: (t: number) => void } {
+  const g = new THREE.Group() as THREE.Group & { pedal: (t: number) => void }
+  const bike = tourBike(pick(['#f0627e', '#3b3560', '#fdf4e6', '#7fd6c2']), false)
   bike.rotation.z = 0
+  bike.getObjectByName('kickstand')!.visible = false
   g.add(bike)
-  g.add(part(GEO.box, color, [0, 1.2, -0.05], [0.4, 0.3, 0.75], [-0.5, 0, 0]))
-  g.add(part(GEO.ico1, pick(['#fdf4e6', '#ffd97a', '#f0627e', '#8f9fe0']), [0, 1.5, -0.45], [0.28, 0.26, 0.32]))
+  const skin = pick(['#ffd2b8', '#f2c0a0', '#c98a6a', '#8a5a4a'])
+  const SHORTS = '#3b3560'
+  // Where the body meets the bike, matching tourBike: saddle, bottom bracket, bar.
+  const HIP: [number, number, number] = [0, 0.97, 0.2]
+  const SHOULDER: [number, number, number] = [0, 1.33, -0.22]
+  const BB = [0.3, 0.06]
+  // The back: shoulder-wide, but flat from chest to spine.
+  const torso = tube(color, HIP, SHOULDER, 0.36)
+  torso.scale.y = 0.22
+  g.add(
+    torso,
+    part(GEO.box, SHORTS, [0, 0.98, 0.18], [0.3, 0.16, 0.26]),
+    part(GEO.box, skin, [0, 1.44, -0.32], [0.1, 0.12, 0.1]),
+    part(GEO.ico1, skin, [0, 1.54, -0.42], [0.26, 0.28, 0.28]),
+    part(GEO.ico1, pick(['#fdf4e6', '#ffd97a', '#f0627e', '#8f9fe0']), [0, 1.62, -0.4], [0.3, 0.2, 0.34]),
+  )
   for (const s of [-1, 1]) {
-    g.add(part(GEO.box, '#ffd2b8', [s * 0.18, 1.02, -0.5], [0.08, 0.5, 0.08], [-0.2, 0, 0]))
-    g.add(part(GEO.box, '#3b3560', [s * 0.1, 0.75, 0.15], [0.12, 0.6, 0.14], [0.3, 0, 0]))
+    // Arms straight from the shoulder to the bar, gloves on the grips.
+    g.add(tube(color, [s * 0.17, 1.33, -0.22], [s * 0.19, 1.1, -0.36], 0.1), tube(skin, [s * 0.19, 1.1, -0.36], [s * 0.2, 0.88, -0.47], 0.08))
+    g.add(part(GEO.box, SHORTS, [s * 0.2, 0.87, -0.47], [0.08, 0.08, 0.08]))
   }
+  // Legs: thigh and shin hinged at hip and knee, each foot on a pedal going round.
+  const legs = [-1, 1].map((s) => {
+    const thigh = new THREE.Group()
+    thigh.position.set(s * 0.1, HIP[1], HIP[2])
+    thigh.add(part(GEO.box, SHORTS, [0, -0.12, 0], [0.13, 0.24, 0.14]), part(GEO.box, skin, [0, -0.33, 0], [0.11, 0.2, 0.12]))
+    const shin = new THREE.Group()
+    shin.position.y = -LEG
+    shin.add(part(GEO.box, skin, [0, -0.2, 0], [0.09, 0.4, 0.1]), part(GEO.box, '#fdf4e6', [0, -0.42, -0.05], [0.1, 0.07, 0.22]))
+    thigh.add(shin)
+    g.add(thigh)
+    return { thigh, shin, phase: s > 0 ? 0 : Math.PI }
+  })
+  g.pedal = (t: number) => {
+    for (const l of legs) {
+      const a = t + l.phase
+      const dy = BB[0] + Math.sin(a) * 0.16 + 0.05 - HIP[1]
+      const dz = BB[1] + Math.cos(a) * 0.16 - HIP[2]
+      const d = Math.min(LEG * 2 - 0.01, Math.hypot(dy, dz))
+      const bend = Math.acos(d / (LEG * 2))
+      l.thigh.rotation.x = Math.atan2(-dz, -dy) + bend
+      l.shin.rotation.x = -2 * bend
+    }
+  }
+  g.pedal(Math.random() * 6)
   return g
 }
 
@@ -332,7 +375,10 @@ export const MORE_PERKS: Perk[] = [
     g.position.set(PASS_X, 0, 30)
     ctx.sound('whoosh')
     return mover('peloton', g, -(ctx.speed + 4), (_dt, t) => {
-      riders.forEach((c, i) => (c.rotation.z = Math.sin(t * 6 + i) * 0.07))
+      riders.forEach((c, i) => {
+        c.rotation.z = Math.sin(t * 6 + i) * 0.03
+        c.pedal(t * 6 + i)
+      })
     }, true)
   }),
   P('moped', 'Old man on a moped', ['forest', 'lake', 'field', 'meadow', 'suburb', 'snow', 'swamp'], 3, () => {
@@ -434,7 +480,20 @@ export const MORE_PERKS: Perk[] = [
   // --- roadside ---
   P('sauna', 'Lakeside sauna', ['lake'], 3, (ctx) => {
     const g = new THREE.Group()
-    const s = ctx.side
+    // Find a stretch of shore near the spot, searching nearer and further in turn: the bank must leave room for the
+    // sauna between road and water, and not be where the lake is only just opening up or closing off.
+    const fits = (o: { dist: number } | null) => !!o && o.dist >= 10 && o.dist <= 18
+    let z = ctx.z
+    let shore = ctx.shore(z)
+    for (let k = 1; k <= 40 && !fits(shore); k++) {
+      z = ctx.z + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 6
+      shore = ctx.shore(z)
+    }
+    // No open water anywhere near: better no sauna than one standing in the woods.
+    if (!shore || !fits(shore)) return []
+    const s = shore.side
+    // The sauna stands on the bank; its jetty runs from the door out over the water.
+    const at = shore.dist - 3.5
     g.add(part(GEO.box, '#b9715a', [0, 1.2, 0], [3.4, 2.4, 3]), part(GEO.prism, '#4a4468', [0, 2.9, 0], [4.2, 3.4, 1.4], [-Math.PI / 2, 0, Math.PI / 2]))
     g.add(part(GEO.box, '#6b6484', [1, 3.4, 0.6], [0.4, 1.2, 0.4]), part(GEO.box, '#3b3560', [s * 1.72, 1, 0], [0.06, 1.8, 0.8]))
     g.add(part(GEO.box, '#dd967f', [s * 5.5, 0.25, 0], [6, 0.12, 1.2]))
@@ -449,7 +508,7 @@ export const MORE_PERKS: Perk[] = [
     g.add(p.group)
     const splash = puff('#f3f8ff', s * 9.5, 0, 0, 0.1)
     g.add(splash)
-    g.position.set(off(s, 6), 0, ctx.z)
+    g.position.set(ROAD_X + s * at, 0, z)
     let run = -1
     return scenery('sauna', g, (dt, t) => {
       for (const o of smoke) {
@@ -782,15 +841,34 @@ export const MORE_PERKS: Perk[] = [
     g.add(jaw)
     g.position.set(off(side, 3.2), 0, ctx.z)
     g.rotation.y = (side * Math.PI) / 2 + 0.3
+    // The swamp's water surface, and how deep the crocodile lies in it: just the eyes and back showing.
+    const WATER = -0.3
+    const FLOAT = WATER - 0.2
     let slid = 0
+    let swum = 0
+    g.position.y = ctx.ground(g.position.x, g.position.z)
     return scenery('crocodile', g, (dt, t) => {
-      jaw.rotation.x = Math.max(0, Math.sin(t * 0.8)) * 0.35
-      jaw.position.y = 0.34 + Math.max(0, Math.sin(t * 0.8)) * 0.3
+      const ground = ctx.ground(g.position.x, g.position.z)
+      const wet = ground < WATER - 0.05
+      if (!wet || swum < 1.5) {
+        jaw.rotation.x = Math.max(0, Math.sin(t * 0.8)) * 0.35
+        jaw.position.y = 0.34 + Math.max(0, Math.sin(t * 0.8)) * 0.3
+      } else {
+        jaw.rotation.x *= 1 - Math.min(1, dt * 3)
+        jaw.position.y += (0.34 - jaw.position.y) * Math.min(1, dt * 3)
+      }
       if (g.position.z > -22) slid += dt
-      // Slides off into the water as the bike comes by.
-      g.position.x += side * Math.min(1, slid) * 4 * dt
-      g.position.y = -Math.min(0.5, slid * 0.25)
-      if (slid > 0 && slid - dt <= 0) ctx.sound('splash', 0.4)
+      if (slid <= 0) return
+      // Slides off the bank as the bike comes by, then glides out across the water and settles.
+      if (wet) {
+        if (swum === 0) ctx.sound('splash', 0.4)
+        swum += dt
+      }
+      const pace = wet ? Math.max(0, 1.6 - swum * 0.4) : Math.min(1, slid) * 3
+      g.position.x += side * pace * dt
+      // On land it keeps to the ground, humps and all; in the water it floats.
+      const want = wet ? Math.max(FLOAT, ground) : ground
+      g.position.y += (want - g.position.y) * Math.min(1, dt * 6)
     })
   }),
 
@@ -814,6 +892,7 @@ export const MORE_PERKS: Perk[] = [
       actors.push(mover('moonrider', c, 5, (_dt, t) => {
         arm.rotation.z = Math.sin(t * 7) * 0.6
         c.position.y = Math.max(0, Math.sin(t * 1.4)) * 0.5
+        c.pedal(t * 3)
       }))
     }
     return actors
@@ -891,7 +970,13 @@ export const MORE_PERKS: Perk[] = [
     h.group.add(r.group)
     const g = h.group
     g.position.set(off(1, 2.6), 0, -50)
+    let neighed = false
     return mover('horse', g, -ctx.speed * 0.72, (_dt, t) => {
+      // Whinnies as the rider draws level.
+      if (!neighed && g.position.z > -15) {
+        neighed = true
+        ctx.sound('neigh', 0.5 + near(g, 30) * 0.5)
+      }
       trot(h, t * 7, 0.6)
       g.position.y = Math.abs(Math.sin(t * 7)) * 0.08
       r.group.position.y = 1.35 + Math.abs(Math.sin(t * 7 + 0.5)) * 0.1
@@ -978,15 +1063,21 @@ export const MORE_PERKS: Perk[] = [
     const len = cars * 15.2 + 60
     g.add(part(GEO.box, '#b8b0c8', [0, 0.25, dir * (len / 2 - 20)], [5, 0.5, len + 260]))
     g.position.set(off(side, ctx.biome === 'industrial' ? 9 : 34), 0, dir > 0 ? ctx.z - 60 : -20)
-    const clack = pulse(0.45)
     let horn = false
+    // Where along the train the rider is nearest: anywhere from the locomotive to the last wagon.
+    const tail = dir * (cars * 15.2 + 9)
+    const nearest = new THREE.Object3D()
     return {
       kind: 'train',
       group: g,
       update: (dt, scroll) => {
         g.position.z += scroll - dir * 16 * dt
-        const v = near(g, 160)
-        clack(dt, () => ctx.sound('clack', v * 0.6))
+        const z0 = g.position.z
+        const z1 = z0 + tail
+        nearest.position.set(g.position.x, 0, Math.max(Math.min(z0, z1), Math.min(Math.max(z0, z1), 0)))
+        // The rumble of the wagons, swelling as the train comes alongside and dying away as it leaves.
+        const v = near(nearest, 160)
+        if (v > 0) ctx.sound('train', v * v * 1.3, panOf(nearest))
         if (!horn && Math.abs(g.position.z) < 150) {
           horn = true
           ctx.sound('trainhorn')
@@ -1080,6 +1171,8 @@ export const MORE_PERKS: Perk[] = [
       return { mat, sparks, t0: rnd(0, 3), x: 0, y: 0, z: 0 }
     })
     g.position.set(off(either(), 8), 0, ctx.z - 130)
+    // A recording of a whole show; while it plays, each shell's own bang stays quiet.
+    ctx.sound('fireworks', 0.8)
     return mover('fireworks', g, -ctx.speed * 0.7, (_dt, t) => {
       for (const s of shells) {
         const f = (t - s.t0) / 2.2
@@ -1227,14 +1320,13 @@ export const MORE_PERKS: Perk[] = [
     })
     g.scale.x = side
     g.position.set(off(side, 3.5), 0, ctx.z)
-    const tune = pulse(0.9)
-    return scenery('mariachi', g, (dt, t) => {
-      trio.forEach((p, i) => (p.group.position.y = Math.max(0, Math.sin(t * 7 + i * 2)) * 0.07))
-      tune(dt, () => {
-        const v = near(g, 50)
-        ctx.sound('brass', v)
-        ctx.sound('strum', v)
-      })
+    // The trio bob along to their tune, which runs at about 109 beats a minute.
+    const BEAT = Math.PI * (109 / 60)
+    return scenery('mariachi', g, (_dt, t) => {
+      trio.forEach((p, i) => (p.group.position.y = Math.abs(Math.sin(t * BEAT + i * 0.6)) * 0.07))
+      // Heard down the road, louder as the bike rolls by and fading away behind.
+      const v = near(g, 120)
+      if (v > 0) ctx.sound('mariachi', v * v * 0.9, panOf(g))
     })
   }),
   P('mirage', 'Mirage oasis', ['desert'], 2.5, (ctx) => {
@@ -1297,9 +1389,15 @@ export const MORE_PERKS: Perk[] = [
     const dir = either()
     g.position.set(ROAD_X - dir * 70, 16, -Math.max(40, ctx.speed * 5))
     g.rotation.y = (-dir * Math.PI) / 2
-    ctx.sound('screech')
+    ctx.sound('eagle', 0.35)
+    let again = false
     return mover('eagle', g, 0, (dt, t) => {
       g.position.x += dir * 15 * dt
+      // Once more as it sweeps low over the road.
+      if (!again && dir * (g.position.x - ROAD_X) > -4) {
+        again = true
+        ctx.sound('eagle', 0.6)
+      }
       const u = (g.position.x - ROAD_X) / 70
       g.position.y = 4.5 + u * u * 12
       b.wings.forEach((w, k) => (w.rotation.z = (k ? 1 : -1) * Math.sin(t * 5) * 0.6))
@@ -1308,22 +1406,61 @@ export const MORE_PERKS: Perk[] = [
   }),
   P('cablecar', 'Cable car', ['ridge'], 3, (ctx) => {
     const g = new THREE.Group()
-    g.add(part(GEO.box, '#3b3560', [0, 0, 0], [320, 0.12, 0.12]))
-    for (const s of [-1, 1]) g.add(part(GEO.box, '#8f8aa8', [s * 60, -30, 0], [1.4, 60, 1.4]), part(GEO.box, '#8f8aa8', [s * 60, 0.4, 0], [3, 0.8, 3]))
-    const cars = [0, 1].map((i) => {
-      const c = new THREE.Group()
-      c.add(part(GEO.box, '#4a4468', [0, -1.2, 0], [0.12, 2.4, 0.12]), part(GEO.box, pick(['#f0627e', '#ffd97a']), [0, -3.6, 0], [3, 2.6, 2.2]), part(GEO.box, '#dfe8ff', [0, -3.2, 0], [3.04, 1, 2.24]))
-      g.add(c)
-      return { c, ph: i * 0.5 }
-    })
-    g.position.set(ROAD_X, 21, ctx.z)
-    g.rotation.z = 0.12 * either()
-    return scenery('cablecar', g, (_dt, t) => {
-      for (const o of cars) {
-        const u = (t * 0.03 + o.ph) % 1
-        o.c.position.x = -150 + u * 300
-        o.c.rotation.z = -g.rotation.z + Math.sin(t * 1.2 + o.ph * 9) * 0.04
+    const Y = 21
+    const tilt = 0.12 * either()
+    const z = ctx.z
+    // The line runs out each way until the valley wall comes up to meet it; a station sits at each end.
+    const reach = (s: number) => {
+      let x = 20
+      while (x < 160) {
+        const next = x + 1
+        const wx = ROAD_X + s * next * Math.cos(tilt)
+        const wy = Y + s * next * Math.sin(tilt)
+        // The ridge's walls without their bumps, for when the ground there is not built yet.
+        const wall = -24 + Math.max(0, next - ROAD_HALF - 40) * 1.3
+        if (Math.max(ctx.ground(wx, z), wall) > wy - 9) break
+        x = next
       }
+      return x
+    }
+    const ends = [reach(-1), reach(1)]
+    const [x0, x1] = [-ends[0], ends[1]]
+    g.add(part(GEO.box, '#3b3560', [(x0 + x1) / 2, 0, 0], [x1 - x0, 0.12, 0.12]))
+    for (const x of [x0, x1]) {
+      // Station: a hall hanging off the cable end, its floor down on the slope.
+      const wy = Y + x * Math.sin(tilt)
+      const floor = Math.max(ctx.ground(ROAD_X + x * Math.cos(tilt), z), -24 + Math.max(0, Math.abs(x) - ROAD_HALF - 40) * 1.3) - 2
+      const h = wy + 3 - floor
+      const st = new THREE.Group()
+      st.position.x = x + Math.sign(x) * 3
+      st.rotation.z = -tilt
+      st.add(part(GEO.box, '#e8e4f0', [0, 3 - h / 2, 0], [8, h, 7]), part(GEO.box, '#d9455f', [0, 3.4, 0], [9, 0.8, 8]), part(GEO.box, '#3b3560', [-Math.sign(x) * 4.05, -3.6, 0], [0.1, 3.2, 3.4]))
+      g.add(st)
+    }
+    for (const x of [x0 * 0.5, x1 * 0.5]) g.add(part(GEO.box, '#8f8aa8', [x, -30, 0], [1.4, 60, 1.4]), part(GEO.box, '#8f8aa8', [x, 0.4, 0], [3, 0.8, 3]))
+    const car = new THREE.Group()
+    car.add(part(GEO.box, '#4a4468', [0, -1.2, 0], [0.12, 2.4, 0.12]), part(GEO.box, pick(['#f0627e', '#ffd97a']), [0, -3.6, 0], [3, 2.6, 2.2]), part(GEO.box, '#dfe8ff', [0, -3.2, 0], [3.04, 1, 2.24]))
+    g.add(car)
+    g.position.set(ROAD_X, Y, z)
+    g.rotation.z = tilt
+    // Into the station, a pause for passengers, and back out: gentle on the start and the stop.
+    const from = x0 + 2.5
+    const to = x1 - 2.5
+    const RIDE = (to - from) / 7
+    const WAIT = 5
+    const start = Math.random() * 2 * (RIDE + WAIT)
+    let swing = 0
+    return scenery('cablecar', g, (dt, t) => {
+      const c = (t + start) % (2 * (RIDE + WAIT))
+      const leg = c % (RIDE + WAIT)
+      const f = Math.min(1, leg / RIDE)
+      const eased = f * f * (3 - 2 * f)
+      const u = c < RIDE + WAIT ? eased : 1 - eased
+      car.position.x = from + (to - from) * u
+      // The cabin swings back as it pulls away and settles at the stations.
+      const pull = f < 1 ? Math.sin(f * Math.PI * 2) * 0.05 * (c < RIDE + WAIT ? 1 : -1) : 0
+      swing += (pull - swing) * Math.min(1, dt * 3)
+      car.rotation.z = -tilt + swing + Math.sin(t * 1.2) * 0.02
     })
   }),
   P('yeti', 'Yeti', ['snow', 'ridge'], 0.5, (ctx) => {
@@ -1426,43 +1563,11 @@ export const MORE_PERKS: Perk[] = [
     const croak = pulse(0.33)
     const actors: Actor[] = [scenery('frogs', g, (dt, t) => {
       choir.forEach((o) => o.f.throat.scale.setScalar(0.2 + Math.max(0, Math.sin(t * 6 + o.ph * 9)) * 0.22))
-      croak(dt, () => ctx.sound('croak', near(g, 35) * rnd(0.4, 1)))
+      croak(dt, () => ctx.sound('croak', near(g, 35) * rnd(0.25, 0.6), panOf(g)))
     })]
     // And now and then, a very large one hops across the road.
     if (Math.random() < 0.4) actors.push(crossing('frogs', [frog(5)], 4.5, -Math.max(35, ctx.speed * 5), 1.6, 1))
     return actors
-  }),
-  P('walkinghut', 'Hut on chicken legs', ['swamp', 'forest'], 0.5, (ctx) => {
-    const g = new THREE.Group()
-    const side = either()
-    const hut = new THREE.Group()
-    hut.position.y = 6
-    hut.add(part(GEO.box, '#8a6a58', [0, 1.6, 0], [4.4, 3.2, 4]), part(GEO.prism, '#5a4638', [0, 4.2, 0], [5.4, 5, 2.4], [-Math.PI / 2, 0, Math.PI / 2]), part(GEO.box, '#3b3560', [0.8, 5.2, 0.8], [0.6, 1.6, 0.6]))
-    const win = lit(GEO.box, '#ffd97a', -2.22, 1.9, 0, [0.06, 1, 1])
-    hut.add(win, part(GEO.box, '#3b2a22', [-2.22, 1.2, -1.3], [0.06, 2, 1]))
-    const legs = [-1, 1].map((s) => {
-      const l = new THREE.Group()
-      l.position.set(0, 6.2, s * 1.2)
-      l.add(part(GEO.box, '#e0b040', [0, -1.6, 0], [0.4, 3.2, 0.4], [0, 0, 0.3]), part(GEO.box, '#e0b040', [-0.5, -4.6, 0], [0.34, 3.2, 0.34], [0, 0, -0.3]))
-      for (let k = -1; k <= 1; k++) l.add(part(GEO.box, '#e0b040', [-0.7, -6.1, k * 0.4], [1.4, 0.2, 0.2], [0, k * 0.4, 0]))
-      g.add(l)
-      return l
-    })
-    g.add(hut)
-    g.position.set(off(side, 11), 0, ctx.z - 30)
-    g.rotation.y = Math.PI / 2
-    let step = 0
-    return mover('walkinghut', g, -2.2, (_dt, t) => {
-      const s = t * 2.2
-      legs.forEach((l, i) => (l.rotation.z = Math.sin(s + i * Math.PI) * 0.5))
-      hut.position.y = 6 + Math.abs(Math.cos(s)) * 0.5
-      hut.rotation.x = Math.sin(s) * 0.07
-      const n = Math.floor(s / Math.PI)
-      if (n !== step) {
-        step = n
-        ctx.sound('thud', near(g, 90) * 0.6)
-      }
-    })
   }),
   P('aliens', 'Aliens playing football', ['moon'], 3, (ctx) => {
     const g = new THREE.Group()
@@ -1604,37 +1709,6 @@ export const MORE_PERKS: Perk[] = [
       }),
       { ...mover('marshaller', car, -ctx.speed * 0.9, (_dt, t) => (beacon.visible = Math.sin(t * 9) > 0)), dispose: s.dispose },
     ]
-  }),
-  P('bungee', 'Bungee jumper', ['bridge'], 3, (ctx) => {
-    const g = new THREE.Group()
-    const side = either()
-    g.add(part(GEO.box, '#ffd97a', [1.2, 1.2, 0], [2.6, 0.14, 1.6]), part(GEO.box, '#6b6484', [0.2, 0.6, 0], [0.14, 1.2, 0.14]))
-    const crew = person()
-    crew.group.position.set(0.3, 1.27, 0.4)
-    crew.arms[0].rotation.z = 0.4
-    const jumper = person()
-    const cord = part(GEO.box, '#f0627e', [2.2, 0, 0], [0.06, 1, 0.06])
-    g.add(crew.group, jumper.group, cord)
-    g.scale.x = side
-    g.position.set(off(side, 0.9), 0, ctx.z)
-    let go = -1
-    return scenery('bungee', g, (dt, t) => {
-      if (go < 0 && g.position.z > -75) {
-        go = 0
-        ctx.sound('cheers', near(g, 90))
-      }
-      if (go >= 0) go += dt
-      // Off the edge, down towards the river, and back up on the cord: each bounce a little smaller.
-      const drop = go < 0 ? 0 : 7.5 * (1 - Math.exp(-go * 0.5) * Math.cos(go * 2.4))
-      jumper.group.position.set(2.2, 1.27 - drop + (go < 0 ? 0 : -1.8 * Math.min(1, go * 2)), 0)
-      jumper.group.rotation.z = go < 0 ? 0 : Math.PI * Math.min(1, go * 2)
-      jumper.arms[0].rotation.z = go < 0 ? 2.9 : 0.4
-      jumper.arms[1].rotation.z = go < 0 ? -2.9 : -0.4
-      cord.visible = go >= 0
-      cord.scale.y = Math.max(0.1, drop)
-      cord.position.y = 1.2 - drop / 2
-      crew.arms[0].rotation.z = 0.4 + Math.sin(t * 6) * 0.3
-    })
   }),
 ]
 

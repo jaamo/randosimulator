@@ -1,6 +1,8 @@
 import * as THREE from 'three'
 import { Atmosphere } from './atmosphere'
 import { Cockpit } from './cockpit'
+import { sceneryGlow } from './lowpoly'
+import { PostFX } from './post'
 import { Road } from './road'
 import { Wildlife } from './wildlife'
 
@@ -9,32 +11,12 @@ const SPEED_FEEL = 1.3
 
 /** Layer the bike and the rider's hands are drawn on, so they can be left out of the motion blur. */
 const COCKPIT_LAYER = 1
-/** Motion blur starts at this speed and is at full strength 15 km/h above it. */
-const BLUR_FROM = 30
+/** Motion blur is at full strength at this speed; slower, it is gentler, but always there. */
+const BLUR_FULL = 42
 /** How far the head turns when peeking to the side, radians. */
 const PEEK_ANGLE = 1.25
-
-/** Smears the picture outwards from the point the road disappears to, more towards the edges. */
-const blurMaterial = new THREE.ShaderMaterial({
-  uniforms: { map: { value: null }, centre: { value: new THREE.Vector2(0.5, 0.6) }, strength: { value: 0 } },
-  vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-  fragmentShader: `
-    uniform sampler2D map;
-    uniform vec2 centre;
-    uniform float strength;
-    varying vec2 vUv;
-    void main() {
-      vec2 away = vUv - centre;
-      // Nothing near the vanishing point, where things barely move across the screen.
-      float amount = strength * smoothstep(0.08, 0.75, length(away));
-      vec4 sum = vec4(0.0);
-      for (int i = 0; i < 14; i++) sum += texture2D(map, vUv - away * amount * (float(i) / 13.0));
-      gl_FragColor = sum / 14.0;
-      #include <colorspace_fragment>
-    }`,
-  depthTest: false,
-  depthWrite: false,
-})
+/** How far the head tips back when looking up, radians: high enough to see a plane straight overhead. */
+const UP_ANGLE = 1.1
 
 /** The whole 3D scene. Give it a speed each frame and it does the rest. */
 export class World {
@@ -46,17 +28,16 @@ export class World {
   readonly wildlife = new Wildlife()
   readonly cockpit: Cockpit
   private time = 0
-  /** Whether the bike being ridden blurs the scenery at speed. Set by the game. */
-  motionBlur = false
   private picker = new THREE.Raycaster()
   private pick = new THREE.Vector2()
   /** Where the rider is looking: -1 is over the right shoulder, 1 over the left, 0 straight ahead. */
   peek = 0
+  /** How far the rider is looking up: 0 ahead, 1 as far up as the neck goes. */
+  peekUp = 0
   private look = 0
+  private lookUp = 0
   private blur = 0
-  private target = new THREE.WebGLRenderTarget(1, 1, { samples: 4 })
-  private blurScene = new THREE.Scene()
-  private blurCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1)
+  private post: PostFX
 
   constructor(canvas: HTMLCanvasElement, foodIds: string[]) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
@@ -67,6 +48,7 @@ export class World {
     this.cockpit = new Cockpit(foodIds)
     this.wildlife.biomeAt = (z) => this.road.biomeAt(z)
     this.wildlife.groundAt = (x, z) => this.road.groundAt(x, z)
+    this.wildlife.shoreAt = (z) => this.road.shoreAt(z)
     this.scene.fog = this.atmosphere.fog
     this.scene.add(this.road.group, this.atmosphere.group, this.wildlife.group, this.cockpit.rig)
     this.cockpit.rig.add(this.camera)
@@ -78,9 +60,7 @@ export class World {
     this.scene.traverse((o) => {
       if ((o as THREE.Light).isLight) o.layers.enable(COCKPIT_LAYER)
     })
-    const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), blurMaterial)
-    quad.frustumCulled = false
-    this.blurScene.add(quad)
+    this.post = new PostFX(this.renderer)
     this.camera.position.set(0, 1.3, 0)
     // Turn first, then tilt, so looking to the side keeps the horizon level.
     this.camera.rotation.order = 'YXZ'
@@ -101,10 +81,9 @@ export class World {
     this.camera.fov = Math.min(100, Math.max(64, vertical))
     this.camera.updateProjectionMatrix()
     const size = this.renderer.getDrawingBufferSize(new THREE.Vector2())
-    this.target.setSize(size.x, size.y)
     // The road vanishes straight ahead, which is above the middle of the screen as the camera looks down.
     const lift = Math.tan(-this.camera.rotation.x) / (2 * Math.tan((this.camera.fov * Math.PI) / 360))
-    blurMaterial.uniforms.centre.value.set(0.5, 0.5 + lift)
+    this.post.setSize(size.x, size.y, new THREE.Vector2(0.5, 0.5 + lift))
   }
 
   /** Which thing on the handlebar is under this point of the view (x and y from -1 to 1), if any. */
@@ -133,36 +112,19 @@ export class World {
     this.camera.rotation.z = Math.sin(this.time * 0.9) * 0.004
     this.look += (Math.max(-1, Math.min(1, this.peek)) - this.look) * Math.min(1, dt * 9)
     this.camera.rotation.y = this.look * PEEK_ANGLE
-    // Looking sideways, the eyes come up off the bars a little.
-    this.camera.rotation.x = -0.25 + Math.abs(this.look) * 0.13
+    this.lookUp += (Math.max(0, Math.min(1, this.peekUp)) - this.lookUp) * Math.min(1, dt * 7)
+    // Looking sideways, the eyes come up off the bars a little; looking up, the head tips right back.
+    this.camera.rotation.x = -0.25 + Math.abs(this.look) * 0.13 + this.lookUp * UP_ANGLE
     // A plane passing low overhead shakes everything.
     const shake = Math.max(0, this.wildlife.rumble) ** 2
     this.camera.position.set(Math.sin(this.time * 61) * 0.012 * shake, 1.3 + Math.sin(this.time * 47) * 0.012 * shake, 0)
 
+    // Lit windows and street lamps come on as it gets dark.
+    sceneryGlow.value = this.atmosphere.night * 2.2
+
     // The blur streams away from straight ahead, which is not where a turned head is looking.
-    const wanted = this.motionBlur && Math.abs(this.look) < 0.05 ? Math.min(1, Math.max(0, (speedKmh - BLUR_FROM) / 15)) : 0
+    const wanted = Math.abs(this.look) < 0.05 && this.lookUp < 0.05 ? Math.min(1, Math.max(0, speedKmh / BLUR_FULL)) : 0
     this.blur += (wanted - this.blur) * Math.min(1, dt * 2)
-    if (this.blur < 0.01) {
-      this.renderer.render(this.scene, this.camera)
-      return
-    }
-    // The scenery on its own, blurred, then the bike and hands sharp on top of it.
-    const r = this.renderer
-    this.camera.layers.set(0)
-    r.setRenderTarget(this.target)
-    r.render(this.scene, this.camera)
-    r.setRenderTarget(null)
-    blurMaterial.uniforms.map.value = this.target.texture
-    blurMaterial.uniforms.strength.value = this.blur * 0.085
-    r.render(this.blurScene, this.blurCamera)
-    this.camera.layers.set(COCKPIT_LAYER)
-    r.autoClear = false
-    r.shadowMap.autoUpdate = false
-    r.clearDepth()
-    r.render(this.scene, this.camera)
-    r.autoClear = true
-    r.shadowMap.autoUpdate = true
-    this.camera.layers.set(0)
-    this.camera.layers.enable(COCKPIT_LAYER)
+    this.post.render(this.scene, this.camera, this.blur, COCKPIT_LAYER, this.atmosphere.night)
   }
 }

@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { GEO, part } from './lowpoly'
 import { flagpole, ROAD_HALF, ROAD_X, type Biome } from './road'
-import { bird, fox, LANE_X, leg, PASS_X, person, trot, type Actor, type Legged } from './wildlife'
+import { bird, fox, LANE_X, leg, PASS_X, person, tourBike, trot, type Actor, type Legged } from './wildlife'
 
 /**
  * The rarer sights along the road. Each one says where it belongs and how likely it is,
@@ -16,13 +16,16 @@ export interface PerkContext {
   night: number
   /** How far up the road it should appear (negative is ahead). */
   z: number
-  sound: (name: string, volume?: number) => void
+  /** Plays a sound; `pan` puts it left (-1) or right (1) of the rider: see `panOf`. */
+  sound: (name: string, volume?: number, pan?: number) => void
   /** Shakes the camera, 0..1. Call every frame while it lasts. */
   shake: (amount: number) => void
   /** Dims the daylight, 0..1. Call every frame while it lasts. */
   darken: (amount: number) => void
   /** Height of the ground at a point in the world: the land away from the road is not flat. */
   ground: (x: number, z: number) => number
+  /** Where the lake is at `z`: its side of the road and the shore's distance from the road centre. Null off the lake. */
+  shore: (z: number) => { side: number; dist: number } | null
 }
 
 export interface Perk {
@@ -45,6 +48,8 @@ export const either = () => (Math.random() < 0.5 ? 1 : -1)
 /** World x of a spot `d` metres off the edge of the road on `side`. */
 export const off = (side: number, d: number) => ROAD_X + side * (ROAD_HALF + d)
 /** 0..1: how close something is to the rider, reaching 1 on top of them and 0 at `range` metres. */
+/** -1..1: where something is heard from, left or right of the rider. Things straight ahead or behind sit in the middle. */
+export const panOf = (g: THREE.Object3D) => Math.max(-1, Math.min(1, g.position.x / Math.max(1, Math.hypot(g.position.x, g.position.z))))
 export const near = (g: THREE.Object3D, range: number) => Math.max(0, 1 - Math.hypot(g.position.x, g.position.z) / range)
 
 /** Something that stands by the road and slides past with it. `tick` animates it. */
@@ -124,13 +129,16 @@ export function campervan(): THREE.Group {
   // Pop-top roof, a surfboard, and two bikes on the back.
   g.add(part(GEO.box, '#fdf4e6', [0, 2.6, 0.6], [1.7, 0.5, 2.6], [-0.12, 0, 0]))
   g.add(part(GEO.box, pick(['#f0627e', '#8f9fe0', '#7fd6c2']), [0, 2.48, -1.5], [0.6, 0.08, 2.4]))
-  for (const dz of [3.0, 3.25]) {
-    for (const x of [-0.5, 0.5]) {
-      const tyre = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.03, 5, 14), part(GEO.box, '#4a4468', [0, 0, 0], [1, 1, 1]).material)
-      tyre.position.set(x, 1.3, dz)
-      g.add(tyre)
-    }
-    g.add(part(GEO.box, pick(['#f0627e', '#8f9fe0', '#ffd97a']), [0, 1.5, dz], [1.0, 0.05, 0.05]))
+  // Rack: two arms off the back and a tray the wheels sit in.
+  for (const x of [-0.6, 0.6]) g.add(part(GEO.box, '#4a4468', [x, 0.95, 3.05], [0.06, 0.06, 0.5]))
+  g.add(part(GEO.box, '#4a4468', [0, 0.95, 3.25], [1.6, 0.05, 0.4]))
+  // Facing opposite ways, so the handlebars do not clash.
+  for (const [i, dz] of [3.1, 3.4].entries()) {
+    const bike = tourBike(pick(['#f0627e', '#8f9fe0', '#ffd97a', '#7fd6c2']), false)
+    bike.rotation.set(0, i ? -Math.PI / 2 : Math.PI / 2, 0)
+    bike.getObjectByName('kickstand')!.visible = false
+    bike.position.set(0, 0.98, dz)
+    g.add(bike)
   }
   return g
 }
@@ -628,7 +636,7 @@ export const PERKS: Perk[] = [
           fireCore.scale.set(1.3, len * 0.7, 1.3)
           if (breathing && !roared) {
             roared = true
-            ctx.sound('roar', 1)
+            ctx.sound('dragon', 0.8)
           }
           if (breathing) ctx.shake(0.25)
           return Math.abs(g.position.x) < 420
@@ -702,7 +710,7 @@ export const PERKS: Perk[] = [
         // Waits until it is in clear view, then lets go.
         if (!started && g.position.z < -150) return
         if (!started) {
-          ctx.sound('rumble')
+          ctx.sound('avalanche', 0.6)
           t0 = t
         }
         started = true
@@ -817,20 +825,12 @@ export const PERKS: Perk[] = [
       // Mirror for the left side of the road: the stage always backs onto the woods.
       g.scale.x = side
       g.position.set(off(side, 8), 0, ctx.z)
-      const BEAT = 60 / 132
-      let next = 0
-      let count = 0
+      // The track runs at 124 BPM, and so do the lights and the dancers.
+      const BEAT = 60 / 124
       return scenery('techno', g, (_dt, t) => {
-        const loud = near(g, 150)
-        if (t >= next) {
-          next += BEAT
-          count++
-          if (loud > 0) {
-            ctx.sound('kick', loud)
-            if (count % 4 === 0) ctx.sound('synth', loud)
-          }
-        }
-        if (loud > 0 && t >= next - BEAT / 2 && t - BEAT / 2 < next - BEAT / 2 + 0.02) ctx.sound('hat', loud)
+        // Heard from far off through the trees, swelling as the bike rides by and fading away behind.
+        const loud = near(g, 200)
+        if (loud > 0) ctx.sound('techno', loud * loud * 0.9, panOf(g))
         const pulse = Math.max(0, 1 - ((t % BEAT) / BEAT) * 2.2)
         cones.flat().forEach((c) => c.scale.set(1 + pulse * 0.25, 0.08, 1 + pulse * 0.25))
         lasers.forEach((p, i) => p.rotation.set(-0.15 + Math.sin(t * 1.3 + i) * 0.35, Math.PI / 2 + Math.sin(t * 0.9 + i * 1.7) * 0.9, 0))
@@ -998,17 +998,13 @@ export const PERKS: Perk[] = [
       g.position.set(off(side, rnd(7, 9)), 0, ctx.z)
       g.rotation.y = rnd(-0.3, 0.3)
       let fall = 0
-      let sawing = 0
       return scenery('harvester', g, (dt, t) => {
         crane.rotation.y = 0.3 + Math.sin(t * 0.5) * 0.35
         arm.rotation.z = -0.25 + Math.sin(t * 0.8) * 0.12
         trunk.position.x = ((t * 1.4) % 4) - 2
-        const loud = near(g, 70)
-        sawing -= dt
-        if (loud > 0 && sawing <= 0) {
-          sawing = 1.6
-          ctx.sound('saw', loud)
-        }
+        // The saw runs all the time, louder the nearer the machine; it fades away once passed.
+        const loud = near(g, 90)
+        if (loud > 0) ctx.sound('chainsaw', loud * loud * 0.8, panOf(g))
         if (g.position.z > -45) {
           if (fall === 0) ctx.sound('crack', near(g, 90))
           fall = Math.min(1, fall + dt * 0.45)
@@ -1064,7 +1060,7 @@ export const PERKS: Perk[] = [
         if (hit !== last) {
           last = hit
           const loud = near(g, 60)
-          if (loud > 0) ctx.sound('clang', loud)
+          if (loud > 0) ctx.sound('sword', loud * 0.8, panOf(g))
         }
       })
     },
@@ -1117,7 +1113,8 @@ export const PERKS: Perk[] = [
           }
           if (!horn && Math.abs(g.position.z) < 90) {
             horn = true
-            ctx.sound('horn')
+            // A loud recording, and the ship is 60 m or more away: played well down.
+            ctx.sound('foghorn', 0.35)
           }
           return g.position.z < 120 && g.position.z > -700
         },
@@ -1314,7 +1311,7 @@ export const PERKS: Perk[] = [
         const step = Math.floor(stride / Math.PI)
         if (step !== stepped) {
           stepped = step
-          ctx.sound('stomp', near(g, 320))
+          ctx.sound('bigstep', near(g, 320), panOf(g))
         }
         ctx.shake(Math.max(0, 1 - ((stride / Math.PI) % 1) * 4) * near(g, 260) * 0.7)
       })
@@ -1399,10 +1396,11 @@ export const PERKS: Perk[] = [
         tail.forEach((seg, i) => (seg.rotation.y = Math.sin(t * 1.2 - i * 0.6) * 0.22))
         // Throws its head back and roars every so often.
         roared -= dt
-        const roaring = roared > 8.5
+        // The jaw stays open for as long as the roar lasts, about three and a half seconds.
+        const roaring = roared > 7.5
         if (roared <= 0) {
           roared = 11
-          ctx.sound('roar', Math.max(0.3, near(g, 400)))
+          ctx.sound('dragon', Math.max(0.3, near(g, 400)), panOf(g))
         }
         jaw.rotation.x = roaring ? 0.6 + Math.sin(t * 30) * 0.05 : 0.05
         head.rotation.x = roaring ? -0.45 : Math.sin(t * 0.7) * 0.1
@@ -1412,7 +1410,7 @@ export const PERKS: Perk[] = [
         const step = Math.floor(stride / Math.PI)
         if (step !== stepped) {
           stepped = step
-          ctx.sound('stomp', near(g, 350))
+          ctx.sound('bigstep', near(g, 350), panOf(g))
         }
         ctx.shake(Math.max(0, 1 - ((stride / Math.PI) % 1) * 4) * near(g, 280) * 0.8)
       })
@@ -1508,7 +1506,7 @@ export const PERKS: Perk[] = [
         }
         if (after > 0 && !boomed) {
           boomed = true
-          ctx.sound('boom')
+          ctx.sound('explosion', 0.7)
         }
         if (after > 1.2 && after < 3.2) ctx.shake(0.6 * (1 - (after - 1.2) / 2))
       })

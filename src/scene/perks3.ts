@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { GEO, part } from './lowpoly'
-import { crossing, drive, either, glow, near, off, PERKS, pick, puff, rnd, scenery, wheel, type Perk } from './perks'
+import { crossing, drive, either, glow, near, off, panOf, PERKS, pick, puff, rnd, scenery, wheel, type Perk } from './perks'
 import { armsDown, balloon, beast, COUNTRY, cyclist, dark, EARTH, lit, MORE_PERKS, mover, P, pulse, shine, sign, sky, TAU } from './perks2'
 import { ROAD_HALF, ROAD_X } from './road'
 import { bird, person, tourBike, trot, type Actor, type Legged } from './wildlife'
@@ -312,8 +312,8 @@ export const THIRD_PERKS: Perk[] = [
     return scenery('struck', g, (dt, t) => {
       if (hit < 0 && g.position.z > -95) {
         hit = 0
-        ctx.sound('crack')
-        ctx.sound('boom', 0.7)
+        // Close enough that the crack and the thunder come together.
+        ctx.sound('strike', 0.6 + near(g, 100) * 0.4, panOf(g) * 0.7)
       }
       if (hit < 0) return
       hit += dt
@@ -529,7 +529,8 @@ export const THIRD_PERKS: Perk[] = [
     const s1 = sign(q, 0, 2.7, SEATS[0] - 0.3, 0.55)
     const s2 = sign(a, 0, 2.7, SEATS[1] - 0.3, 0.55)
     g.add(s1.sprite, s2.sprite)
-    g.position.set(FAR_LANE, 0, -300)
+    // Lifted onto the asphalt, whose top sits about 5 cm above y = 0.
+    g.position.set(FAR_LANE, 0.05, -300)
     g.rotation.y = Math.PI
     return {
       ...mover('tandem', g, 5, (_dt, t) => {
@@ -549,7 +550,7 @@ export const THIRD_PERKS: Perk[] = [
       },
     }
   }),
-  P('unicyclist', 'Juggling unicyclist', ['suburb', 'city', 'meadow', 'field', 'lake'], 2, () => {
+  P('unicyclist', 'Juggling unicyclist', ['suburb', 'city', 'meadow', 'field', 'lake'], 2, (ctx) => {
     const g = new THREE.Group()
     const p = person()
     p.group.position.y = 0.85
@@ -561,7 +562,8 @@ export const THIRD_PERKS: Perk[] = [
       g.add(m)
       return m
     })
-    g.position.set(off(1, 1.3), 0, -140)
+    // Just off the road: up on the pavement in the city (16 cm), on the verge elsewhere.
+    g.position.set(off(1, 1.3), ctx.biome === 'city' ? 0.16 : 0.03, -140)
     return mover('unicyclist', g, -2.4, (_dt, t) => {
       g.rotation.z = Math.sin(t * 2.6) * 0.07
       g.position.x = off(1, 1.3) + Math.sin(t * 1.3) * 0.25
@@ -1027,7 +1029,6 @@ export const THIRD_PERKS: Perk[] = [
     g.add(saw, ref.group, s.sprite)
     g.position.set(off(side, 4.5), 0, ctx.z)
     g.rotation.y = side * 0.4
-    const rasp = pulse(1.3)
     return scenery('lumberjacks', g, (dt, t) => {
       const k = Math.sin(t * 7)
       saw.position.x = k * 0.5
@@ -1040,7 +1041,9 @@ export const THIRD_PERKS: Perk[] = [
         m.position.set(Math.sin(i * 4) * 0.3, 0.9 - f * 0.9, 0.4 + f * 0.6)
       })
       ref.arms[0].rotation.z = 0.3 + Math.sin(t * 9) * 0.3
-      rasp(dt, () => ctx.sound('saw', near(g, 45) * 0.7))
+      // Two-handed sawing, heard from a little way off and fading away once they are passed.
+      const loud = near(g, 60)
+      if (loud > 0) ctx.sound('handsaw', loud * loud * 1.2, panOf(g))
     }, s.dispose)
   }),
   P('biketree', 'Tree hung with old bikes', COUNTRY, 1.5, (ctx) => {
@@ -1384,15 +1387,17 @@ export const THIRD_PERKS: Perk[] = [
     d.add(part(GEO.ico1, '#ffe14f', [0, 0.7, 0.1], [1.9, 1.4, 2.3]), part(GEO.ico1, '#ffe14f', [0, 1.7, -0.75], [1.2, 1.15, 1.2]), part(GEO.cone, '#ffe14f', [0, 1.1, 1.2], [0.8, 0.9, 0.8], [HALF + 0.9, 0, 0]))
     d.add(part(GEO.box, '#ff8a3a', [0, 1.55, -1.4], [0.6, 0.18, 0.5]), part(GEO.box, '#ff8a3a', [0, 1.45, -1.36], [0.5, 0.1, 0.4]))
     for (const s of [-1, 1]) d.add(part(GEO.ico, '#16122a', [s * 0.36, 1.9, -1.2], [0.16, 0.2, 0.1]), part(GEO.ico1, '#ffd62a', [s * 0.9, 0.75, 0.2], [0.4, 0.8, 1.3]))
-    d.rotation.y = toRoad(side) + 0.35
+    // Lengthways down the street, looking at the oncoming rider, turned just a little.
+    d.rotation.y = Math.PI + side * 0.1
     g.add(d)
-    // Wedged between the house fronts, high enough to ride under.
+    // Wedged between the house fronts, high enough to ride under: at this size it is about 13 m wide, and the
+    // street is 17 m from front to front.
     g.position.set(ROAD_X, 8, ctx.z)
     let squeaked = false
     return scenery('duck', g, (_dt, t) => {
       d.position.y = Math.sin(t * 1.3) * 0.4
       d.rotation.z = Math.sin(t * 0.9) * 0.05
-      d.scale.set(8, 8 + Math.sin(t * 2.6) * 0.2, 8)
+      d.scale.set(6, 6 + Math.sin(t * 2.6) * 0.15, 6)
       if (!squeaked && g.position.z > -50) {
         squeaked = true
         ctx.sound('squeak', 1)
@@ -1404,7 +1409,7 @@ export const THIRD_PERKS: Perk[] = [
     const g = new THREE.Group()
     const kid = cyclist(pick(['#f0627e', '#ffd97a', '#7fd6c2']))
     kid.scale.setScalar(0.6)
-    const s = sign(pick(['RACE YOU!', 'I AM FASTER!', 'VROOM!']), 0, 1.9, 0, 0.45)
+    const s = sign(pick(['I WILL WIN YOU!', 'I AM FASTER!', 'VROOM!']), 0, 1.9, 0, 0.45)
     const streamers = [-1, 1].map((k) => {
       const m = part(GEO.box, '#f08aa0', [k * 0.13, 0.52, -0.2], [0.02, 0.02, 0.3])
       g.add(m)
@@ -1414,7 +1419,9 @@ export const THIRD_PERKS: Perk[] = [
     g.position.set(off(1, 1.5), 0, -38)
     return {
       ...mover('kidrace', g, -Math.max(0.5, ctx.speed - 1.5), (_dt, t) => {
-        g.rotation.z = Math.sin(t * 9) * 0.07
+        // Little legs spinning flat out, the whole bike rocking with each push.
+        kid.pedal(t * 11)
+        g.rotation.z = Math.sin(t * 11) * 0.03
         g.position.x = off(1, 1.5) + Math.sin(t * 2.2) * 0.2
         streamers.forEach((m, k) => (m.rotation.y = Math.sin(t * 14 + k) * 0.5))
       }),
@@ -1511,40 +1518,6 @@ export const THIRD_PERKS: Perk[] = [
       hang.rotation.y = Math.sin(t * 0.23) * 0.4
       man.arms[0].rotation.z = 0.6 + Math.sin(t * 4) * 0.5
       man.arms[1].rotation.z = -0.6 - Math.sin(t * 4) * 0.5
-    })
-  }),
-  P('drawbridge', 'Drawbridge opening for a boat', ['bridge'], 2.5, (ctx) => {
-    const g = new THREE.Group()
-    const side = either()
-    const leaves = [-1, 1].map((s) => {
-      const leaf = new THREE.Group()
-      leaf.position.set(0, 0, s * 24)
-      leaf.add(part(GEO.box, '#8f8aa8', [0, 0, -s * 12], [7, 0.8, 24]), part(GEO.box, '#f0627e', [3.3, 0.9, -s * 12], [0.14, 1, 24]), part(GEO.box, '#f0627e', [-3.3, 0.9, -s * 12], [0.14, 1, 24]))
-      g.add(leaf, part(GEO.box, '#b9b4c8', [0, -5.5, s * 27], [10, 11, 7]), part(GEO.box, '#fdf4e6', [4.5, 5, s * 27], [4, 9, 4]), part(GEO.cone4, '#d9455f', [4.5, 11, s * 27], [6.4, 3, 6.4], [0, Math.PI / 4, 0]))
-      for (const k of [1, 2, 3]) g.add(part(GEO.box, '#8f8aa8', [0, 0, s * (27 + k * 22)], [7, 0.8, 22]), part(GEO.box, '#b9b4c8', [0, -5.5, s * (27 + k * 22 + 10)], [3, 11, 3]))
-      return leaf
-    })
-    const boat = new THREE.Group()
-    boat.add(part(GEO.box, '#fdf4e6', [0, 0.8, 0], [3, 1.6, 9]), part(GEO.cone4, '#fdf4e6', [0, 0.8, -5.6], [2.1, 2.6, 1.6], [-HALF, Math.PI / 4, 0]), part(GEO.box, '#7fd6c2', [0, 2.2, 1], [2.2, 1.4, 3.4]), part(GEO.box, '#3b3560', [0, 7, -0.5], [0.14, 11, 0.14]))
-    boat.add(part(GEO.prism, '#fdf4e6', [0, 7.2, 1.6], [3.8, 0.06, 9], [0, 0, HALF]), part(GEO.prism, '#f0627e', [0, 6, -2.6], [3, 0.06, 7], [0, Math.PI, HALF]))
-    boat.rotation.y = side * HALF
-    boat.position.set(side * 45, -9, 0)
-    g.add(boat)
-    g.position.set(off(side, 50), 0, ctx.z - 20)
-    let open = -1
-    return scenery('drawbridge', g, (dt, t) => {
-      if (open < 0 && g.position.z > -290) {
-        open = 0
-        ctx.sound('bells', near(g, 400) * 0.6)
-      }
-      if (open < 0) return
-      open += dt
-      const f = clamp(open / 7)
-      const a = f * f * (3 - 2 * f) * 1.15
-      leaves.forEach((l, i) => (l.rotation.x = (i ? -1 : 1) * a))
-      boat.position.x = side * 45 - side * Math.max(0, open - 5) * 4.5
-      boat.position.y = -9 + Math.sin(t * 1.2) * 0.12
-      boat.rotation.z = Math.sin(t * 0.9) * 0.03
     })
   }),
   P('wingsuit', 'Wingsuit flyer', ['bridge', 'ridge'], 2, (ctx) => {
@@ -1829,32 +1802,6 @@ export const THIRD_PERKS: Perk[] = [
       can.visible = true
       can.position.set(-side * (0.7 + Math.min(1.6, drop * 1.6)), Math.max(0.08, 0.36 - drop), 0)
       can.rotation.z += dt * 6 * (drop < 1 ? 1 : 0)
-    })
-  }),
-  P('sunflower', 'Giant sunflower that follows you', ['wasteland'], 1.5, (ctx) => {
-    const g = new THREE.Group()
-    const side = either()
-    const flowers = [[0, 0, 1], [3.5, 3, 0.5], [-2.5, -4, 0.4]].map(([x, z, s]) => {
-      const f = new THREE.Group()
-      f.add(part(GEO.cyl, '#5fa84a', [0, 5, 0], [0.5, 10, 0.5]), part(GEO.box, '#6fbf5a', [1.2, 4, 0], [2.4, 0.1, 1.2], [0, 0, 0.4]), part(GEO.box, '#6fbf5a', [-1.2, 6, 0], [2.4, 0.1, 1.2], [0, 0, -0.4]))
-      const head = new THREE.Group()
-      head.position.y = 10
-      head.add(part(GEO.cyl8, '#5a3a2a', [0, 0, 0.3], [3, 0.5, 3], [HALF, 0, 0]), lit(GEO.cyl8, '#8a5a2a', 0, 0, 0.56, [2.2, 2.2, 0.02]))
-      for (let i = 0; i < 14; i++) head.add(part(GEO.cone4, '#ffd62a', [Math.cos((i * TAU) / 14) * 2, Math.sin((i * TAU) / 14) * 2, 0.3], [0.8, 1.7, 0.2], [0, 0, (i * TAU) / 14 - HALF]))
-      for (const k of [-1, 1]) head.add(lit(GEO.ico, '#16122a', k * 0.5, 0.3, 0.6, 0.26))
-      f.add(head)
-      f.position.set(x, 0, z)
-      f.scale.setScalar(s)
-      g.add(f)
-      return head
-    })
-    g.position.set(off(side, 7), 0, ctx.z)
-    const target = new THREE.Vector3()
-    return scenery('sunflower', g, (_dt, t) => {
-      flowers.forEach((h, i) => {
-        h.lookAt(target.set(0, 1.4, 0))
-        h.rotateZ(Math.sin(t * 0.8 + i) * 0.08)
-      })
     })
   }),
   P('golf', 'Astronaut playing golf', ['moon'], 2.5, (ctx) => {
